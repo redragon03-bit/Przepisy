@@ -250,8 +250,8 @@ def test_chronione_pliki_agentow():
     assert narzedzie("create", {"path": ".claude/hooks/nowy.py", "file_text": ""}) == "ask"
     latka = "*** Begin Patch\n*** Update File: .claude/hooks/straz.py\n@@\n-a\n+b\n*** End Patch\n"
     assert narzedzie("apply_patch", latka) == "ask"
-    # skille i inne pliki .claude zmieniamy normalnie
-    assert narzedzie("Edit", {"file_path": ".claude/skills/zespol-ui/SKILL.md"}) is None
+    # skille też są zasadami agentów; zwykłe pliki zmieniamy normalnie
+    assert narzedzie("Edit", {"file_path": ".claude/skills/zespol-ui/SKILL.md"}) == "ask"
     assert narzedzie("Edit", {"file_path": "frontend/src/styles.css"}) is None
 
 
@@ -333,3 +333,120 @@ def test_nieczytelne_wejscie_blokuje():
         text=True,
     )
     assert wynik.returncode == 2
+
+
+def test_ha_tylko_odczyt_bez_pytania():
+    for nazwa in [
+        "ha_call_service",
+        "ha_config_set_automation",
+        "ha_set_entity",
+        "ha_bulk_control",
+        "ha_set_todo_item",
+        "ha_reload_core",
+        "ha_manage_hacs",
+        "ha_report_issue",
+    ]:
+        assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__" + nazwa, {}) == "ask", nazwa
+        assert narzedzie("Home_Assistant_Dom-" + nazwa, {}) == "ask", nazwa
+    for nazwa in [
+        "ha_get_logs",
+        "ha_get_state",
+        "ha_search",
+        "ha_list_services",
+        "ha_config_get_calendar_events",
+        "ha_config_list_helpers",
+        "ha_eval_template",
+        "ha_get_skill_guide",
+    ]:
+        assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__" + nazwa, {}) is None, nazwa
+    # narzędzia spoza HA bez zmian
+    assert narzedzie("mcp__claude_ai_Claude_Docs__read", {}) is None
+
+
+def test_chronione_zasady_agentow_i_git():
+    for sciezka in [
+        "C:/projekty/Przepisy/CLAUDE.md",
+        "GEMINI.md",
+        ".claude/skills/wydanie-dodatku/SKILL.md",
+        "C:/projekty/Przepisy/.git/config",
+        ".git/hooks/pre-commit",
+        ".git/worktrees/x/config",
+    ]:
+        assert narzedzie("Edit", {"file_path": sciezka}) == "ask", sciezka
+        assert narzedzie("Read", {"file_path": sciezka}) is None, sciezka
+    assert narzedzie("Edit", {"file_path": "docs/notatki.md"}) is None
+    for cmd in [
+        "echo x >> CLAUDE.md",
+        "cp /tmp/x GEMINI.md",
+        "sed -i s/a/b/ .claude/skills/zespol-ui/SKILL.md",
+        "git config alias.p push",
+        "git -C C:/projekty/Przepisy config core.hooksPath /tmp/h",
+        "cp /tmp/x .git/hooks/pre-commit",
+    ]:
+        assert bash(cmd) and bash(cmd)[0] == "ask", cmd
+    for cmd in [
+        "cat CLAUDE.md",
+        "grep -n Copilot CLAUDE.md",
+        "sed -n 18p CLAUDE.md > /tmp/run.sh",
+        "git config --get user.name",
+        "git config --list",
+        "git diff main -- CLAUDE.md",
+    ]:
+        assert bash(cmd) is None, cmd
+
+
+def test_poprawki_z_trzeciej_recenzji():
+    # konfiguracja worktree, git config w cudzysłowie, git.exe, .claude/ z ukośnikiem
+    for cmd in [
+        "echo x >> .git/worktrees/x/config",
+        r"Set-Content .git\worktrees\x\config a",
+        "git \"config\" core.hooksPath /tmp/h",
+        "git.exe config alias.p push",
+        "git.exe push origin feature/x",
+        "cp -r /tmp/pliki/* .claude/",
+        "unzip x.zip -d .claude/",
+        "echo x > AGENTS.md",
+        "cp x .mcp.json",
+        "git config --global alias.p push",
+    ]:
+        assert bash(cmd) and bash(cmd)[0] == "ask", cmd
+    assert bash("git.exe push origin main")[0] == "deny"
+    # odczyt konfiguracji z przełącznikiem zakresu nie pyta
+    for cmd in [
+        "git config --local --list",
+        "git config --show-origin --get user.name",
+        "git config --global --get user.email",
+    ]:
+        assert bash(cmd) is None, cmd
+    # krótkie aliasy liczą się tylko jako polecenie, nie jako słowo w opisie
+    for cmd in [
+        'git commit -m "Daj mi znać: CLAUDE.md jest chroniony"',
+        'gh pr create --title x --body "ni to ni owo w GEMINI.md"',
+    ]:
+        assert bash(cmd) is None, cmd
+    assert bash("ni .claude/hooks/x.py")[0] == "ask"
+    assert bash("git status; copy x CLAUDE.md")[0] == "ask"
+    # nowe chronione pliki i krótka nazwa 8.3
+    for sciezka in [
+        "C:/Users/x/.gitconfig",
+        ".git/config.worktree",
+        "C:/projekty/Przepisy-wt/x/.git",
+        "CLAUDE.local.md",
+        "AGENTS.md",
+        ".github/copilot-instructions.md",
+        ".claude/commands/x.md",
+        ".mcp.json",
+        "C:/projekty/Przepisy/CLAUDE~1/hooks/straz.py",
+    ]:
+        assert narzedzie("Write", {"file_path": sciezka}) == "ask", sciezka
+    for nazwa in ("create", "apply_patch"):
+        wejscie = {"path": "CLAUDE.md", "file_text": ""} if nazwa == "create" else (
+            "*** Begin Patch\n*** Update File: GEMINI.md\n@@\n-a\n+b\n*** End Patch\n"
+        )
+        assert narzedzie(nazwa, wejscie) == "ask", nazwa
+    assert narzedzie("Write", {"file_path": ".github/workflows/ci.yml"}) is None
+    # HA: zamknięta lista odczytu, Copilot i wielkie litery
+    assert narzedzie("Home_Assistant_Dom-ha_get_logs", {}) is None
+    assert narzedzie("Home_Assistant_Dom-HA_CALL_SERVICE", {}) == "ask"
+    assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__ha_get_camera_image", {}) == "ask"
+    assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__ha_get_nowe_narzedzie", {}) == "ask"

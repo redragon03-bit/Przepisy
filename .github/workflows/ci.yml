@@ -21,6 +21,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest -q
+      # Testy strażnika agentów (.claude/hooks/straz.py): reguły zgody i blokad
+      - run: python -m pytest -q -p no:cacheprovider ../.claude/hooks
       # Typy TypeScript dla frontendu muszą odpowiadać aktualnemu API
       - run: python -m app.export_types > ../frontend/src/api-types.ts
       - run: git diff --exit-code -- ../frontend/src/api-types.ts
