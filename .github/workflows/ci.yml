@@ -91,8 +91,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: |
-          base=origin/${{ github.base_ref }}
+      - env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base="origin/$BASE_REF"
           if git diff --quiet "$base"...HEAD -- backend/app frontend/src Dockerfile; then exit 0; fi
           if git diff "$base"...HEAD -- ha-addon/config.yaml | grep -q '^+version:'; then exit 0; fi
           echo "::error::Kod się zmienił, ale wersja w ha-addon/config.yaml nie została podbita."

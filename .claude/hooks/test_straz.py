@@ -481,3 +481,31 @@ def test_ha_po_nazwie_serwera():
         "github-mcp-server-get_pull_request",
     ]:
         assert narzedzie(nazwa, {}) is None, nazwa
+
+
+def test_ha_serwer_poprawki_z_recenzji():
+    import re
+
+    ustawienia = json.loads(
+        pathlib.Path(__file__).parents[1].joinpath("settings.json").read_text(encoding="utf-8")
+    )
+    matcher = ustawienia["hooks"]["PreToolUse"][0]["matcher"]
+    # intencje Assist pod neutralną nazwą serwera i warianty nazw Copilota
+    for nazwa in [
+        "mcp__dom__HassTurnOff",
+        "dom-HassTurnOn",
+        "hass_dom-HassTurnOn",
+        "moj-hass-HassTurnOn",
+        "HASS-HassTurnOn",
+        "HOME_ASSISTANT-HassTurnOn",
+    ]:
+        assert narzedzie(nazwa, {}) == "ask", nazwa
+        assert re.fullmatch(matcher, nazwa), nazwa
+    # odczyt wbudowanego serwera tylko pod dokładną nazwą i na serwerze HA
+    assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__ha_x_GetLiveContext", {}) == "ask"
+    assert narzedzie("Home_Assistant_Dom-ha_getdatetime", {}) == "ask"
+    assert narzedzie("mcp__home-assistant__getlivecontext", {}) == "ask"
+    assert narzedzie("mcp__dom__GetLiveContext", {}) is None
+    # narzędzie innego serwera ze słowem hass w nazwie narzędzia nie pyta
+    for nazwa in ["mcp__docs__get-home-assistant-guide", "mcp__github__fetch-hass-issue"]:
+        assert narzedzie(nazwa, {}) is None, nazwa
