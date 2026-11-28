@@ -6,7 +6,8 @@ import { useToast } from "../../lib/toast";
 // Gdy żadne nie pasuje: "Pokaż inne" szuka kolejnych (bez już pokazanych),
 // a "Własne zdjęcie" pozwala wgrać zdjęcie z telefonu.
 export default function ImageCandidates({ recipe, urls, onPicked, onClose }: {
-  recipe: Recipe;
+  // Wystarczy numer przepisu (używane też w Porządkach, gdzie nie ma całego przepisu)
+  recipe: Pick<Recipe, "id">;
   urls: string[];
   onPicked: (r: Recipe) => void;
   onClose: () => void;

@@ -16,6 +16,7 @@ from ..schemas import (
     ImageSearchProgress,
     ImageUpgradeProgress,
     IngredientLine,
+    LowResRecipe,
     MoreImageCandidates,
     RecipeIn,
     RecipeOut,
@@ -203,7 +204,11 @@ def start_image_search(background: BackgroundTasks, db: Session = Depends(get_db
 
 
 def _upgrade_progress(db: Session) -> ImageUpgradeProgress:
-    return ImageUpgradeProgress(**image_search.upgrade_progress, low_res=len(image_search.low_res_ids(db)))
+    recipes = image_search.low_res_recipes(db)
+    left = [LowResRecipe(id=rid, title=title, thumb_url=thumb_url(image))
+            for rid, title, image in recipes if image in image_search.checked_images]
+    return ImageUpgradeProgress(**image_search.upgrade_progress, low_res=len(recipes),
+                                unchecked=len(recipes) - len(left), left=left)
 
 
 @router.get("/image-upgrade", response_model=ImageUpgradeProgress)
@@ -218,6 +223,16 @@ def start_image_upgrade(background: BackgroundTasks, db: Session = Depends(get_d
     """Szuka na stronach źródłowych większych wersji rozmazanych zdjęć (w tle)."""
     if not image_search.upgrade_progress["running"]:
         background.add_task(image_search.upgrade_low_res)
+    return _upgrade_progress(db)
+
+
+@router.post("/{recipe_id}/keep-image", response_model=ImageUpgradeProgress,
+             dependencies=[Depends(require_owner)])
+def keep_low_res_image(recipe_id: int, db: Session = Depends(get_db)):
+    """„Zostaw obecne”: chowa przepis z listy rozmazanych zdjęć (do restartu dodatku)."""
+    recipe = _get(db, recipe_id)
+    if recipe.image:
+        image_search.kept_images.add(recipe.image)
     return _upgrade_progress(db)
 
 

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, AuthStatus, DuplicateGroup, ImageSearchProgress, ImageUpgradeProgress } from "../api";
+import { api, AuthStatus, DuplicateGroup, ImageSearchProgress, ImageUpgradeProgress, LowResRecipe } from "../api";
 import { useToast } from "../lib/toast";
+import ImageCandidates from "./recipe/ImageCandidates";
 
 /** Ustawienia → Porządki (tylko właściciel): kategorie, sekcje, zdjęcia i podwójne składniki. */
 export default function CleanupSection({ auth }: { auth: AuthStatus }) {
@@ -57,7 +58,10 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
     const timer = window.setInterval(() => {
       api.imageUpgradeStatus().then((status) => {
         setUpgrade(status);
-        if (!status.running) toast(status.improved ? `Poprawiono zdjęcia: ${status.improved}` : "Nie znalazłem większych wersji tych zdjęć.");
+        if (!status.running) {
+          const rest = status.left.length ? " Dla reszty wybierz podobne zdjęcie z listy." : "";
+          toast(status.improved ? `Poprawiono zdjęcia: ${status.improved}.${rest}` : `Nie znalazłem większych wersji.${rest}`);
+        }
       }, () => undefined);
     }, 3000);
     return () => window.clearInterval(timer);
@@ -93,17 +97,22 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
           </button>
         </>
       )}
-      <button type="button" className="wide" disabled={!upgrade || upgrade.running || !upgrade.low_res} onClick={upgradeImages}>
-        {upgrade?.running
-          ? `🖼️ Poprawiam zdjęcia… ${upgrade.done}/${upgrade.total}`
-          : `🖼️ Popraw rozmazane zdjęcia (${upgrade?.low_res ?? 0})`}
-      </button>
-      {!!upgrade?.low_res && !upgrade.running && (
+      {/* Gdy wszystkie rozmazane zdjęcia już sprawdziliśmy, przycisk nie powtarza tego samego -
+          zostaje sama lista do wyboru podobnego zdjęcia */}
+      {(upgrade?.running || !!upgrade?.unchecked || !upgrade?.left.length) && (
+        <button type="button" className="wide" disabled={!upgrade || upgrade.running || !upgrade.unchecked} onClick={upgradeImages}>
+          {upgrade?.running
+            ? `🖼️ Poprawiam zdjęcia… ${upgrade.done}/${upgrade.total}`
+            : `🖼️ Popraw rozmazane zdjęcia (${upgrade?.unchecked ?? 0})`}
+        </button>
+      )}
+      {!!upgrade?.unchecked && !upgrade.running && (
         <p className="muted small">
-          Szuka na stronie, z której jest przepis, tego samego zdjęcia w większym rozmiarze. Przepisom bez linku do
-          źródła zmień zdjęcie na stronie przepisu („Znajdź lepsze”).
+          Najpierw szuka na stronie, z której jest przepis, tego samego zdjęcia w większym rozmiarze. Dla reszty
+          pokażę listę, z której wybierzesz podobne zdjęcie z internetu.
         </p>
       )}
+      {upgrade && !upgrade.running && upgrade.left.length > 0 && <LowResList left={upgrade.left} onChange={setUpgrade} />}
       <button type="button" className="wide" disabled={working === "duplicates"} onClick={findDuplicates}>
         {working === "duplicates" ? "Szukam…" : "🧹 Znajdź podwójne składniki"}
       </button>
@@ -119,6 +128,81 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
         </>
       )}
     </section>
+  );
+}
+
+/** Przepisy z rozmazanym zdjęciem, dla których strona źródłowa nie ma większej wersji.
+ *  Stuknięcie w przepis szuka podobnych zdjęć w internecie (jak „Znajdź lepsze” na stronie przepisu). */
+function LowResList({ left, onChange }: { left: LowResRecipe[]; onChange: (status: ImageUpgradeProgress) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [candidates, setCandidates] = useState<string[] | null>(null);
+  const openRef = useRef<number | null>(null);
+  const { run, toast } = useToast();
+
+  const show = (id: number | null) => {
+    openRef.current = id;
+    setOpen(id);
+    setCandidates(null);
+  };
+
+  const toggle = async (id: number) => {
+    if (open === id) return show(null);
+    show(id);
+    const found = await run(() => api.imageCandidates(id));
+    if (openRef.current !== id) return; // w międzyczasie rozwinięto inny przepis
+    if (!found) return show(null);
+    setCandidates(found);
+    if (!found.length) toast("Nie znalazłem podobnych zdjęć - stuknij „Pokaż inne” albo wgraj własne.");
+  };
+
+  const refresh = () => api.imageUpgradeStatus().then(onChange, () => undefined);
+
+  const keep = async (id: number) => {
+    const status = await run(() => api.keepImage(id));
+    if (status) {
+      show(null);
+      onChange(status);
+    }
+  };
+
+  return (
+    <>
+      <p className="muted small">
+        🖼️ Rozmazane zdjęcia ({left.length}): nie znalazłem większych wersji. Stuknij przepis, żeby wybrać nowe zdjęcie.
+      </p>
+      <ul className="low-res-list">
+        {left.map((r) => (
+          <li key={r.id}>
+            <button type="button" className="low-res-row" aria-expanded={open === r.id} onClick={() => toggle(r.id)}>
+              {r.thumb_url ? <img src={r.thumb_url} alt="" loading="lazy" /> : <span className="low-res-thumb" />}
+              <span className="low-res-title">{r.title}</span>
+              <span aria-hidden="true">{open === r.id ? "▾" : "›"}</span>
+            </button>
+            {open === r.id &&
+              (candidates === null ? (
+                <p className="muted small">Szukam podobnych zdjęć…</p>
+              ) : (
+                <>
+                  <ImageCandidates
+                    key={r.id}
+                    recipe={{ id: r.id }}
+                    urls={candidates}
+                    onPicked={() => {
+                      show(null);
+                      toast("Zmieniono zdjęcie.");
+                      refresh();
+                    }}
+                    onClose={() => show(null)}
+                  />
+                  <button type="button" className="link small" onClick={() => keep(r.id)}>
+                    Zostaw obecne zdjęcie
+                  </button>
+                </>
+              ))}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

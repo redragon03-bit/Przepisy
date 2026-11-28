@@ -356,8 +356,18 @@ class ImageUpgradeProgress(BaseModel):
     # Ile zdjęć udało się podmienić na większe
     improved: int
     total: int
-    # Ile przepisów nadal ma rozmazane zdjęcie
+    # Ile przepisów nadal ma rozmazane zdjęcie (bez tych, które Darek kazał zostawić)
     low_res: int
+    # Ile z nich jeszcze nie sprawdzaliśmy na stronie źródłowej
+    unchecked: int
+    # Sprawdzone bez skutku: do wyboru podobnego zdjęcia z internetu
+    left: list["LowResRecipe"]
+
+
+class LowResRecipe(BaseModel):
+    id: int
+    title: str
+    thumb_url: str | None
 
 
 class ImageSearchProgress(BaseModel):

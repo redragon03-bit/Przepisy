@@ -177,11 +177,23 @@ upgrade_progress = {"running": False, "done": 0, "improved": 0, "total": 0}
 _upgrade_lock = threading.Lock()
 MAX_SOURCE_IMAGES = 12
 
+# Zdjęcia (nazwy plików), dla których już szukaliśmy większej wersji bez skutku, i te,
+# które Darek kazał zostawić. Tylko w pamięci: po restarcie dodatku sprawdzimy je jeszcze
+# raz. Nowe zdjęcie przepisu ma nową nazwę pliku, więc samo wypada z tych zbiorów.
+checked_images: set[str] = set()
+kept_images: set[str] = set()
+
+
+def low_res_recipes(db) -> list[tuple[int, str, str]]:
+    """Przepisy z rozmazanym zdjęciem (mniejszym niż images.LOW_RES), bez tych, które
+    Darek kazał zostawić: (id, tytuł, nazwa pliku zdjęcia)."""
+    rows = db.query(Recipe.id, Recipe.title, Recipe.image).filter(Recipe.image.is_not(None))
+    return [(r.id, r.title, r.image) for r in rows if r.image not in kept_images and images.is_low_res(r.image)]
+
 
 def low_res_ids(db) -> list[int]:
-    """Przepisy z rozmazanym zdjęciem (mniejszym niż images.LOW_RES)."""
-    return [r.id for r in db.query(Recipe.id, Recipe.image).filter(Recipe.image.is_not(None))
-            if images.is_low_res(r.image)]
+    """Przepisy z rozmazanym zdjęciem, których jeszcze nie sprawdzaliśmy na stronie źródłowej."""
+    return [rid for rid, _, image in low_res_recipes(db) if image not in checked_images]
 
 
 def _source_images(source_url: str) -> list[str]:
@@ -229,15 +241,21 @@ def upgrade_low_res() -> None:
             upgrade_progress["total"] = len(ids)
             for recipe_id in ids:
                 recipe = db.get(Recipe, recipe_id)
+                checked = recipe.image if recipe else None
                 try:
                     old = upgrade_image(recipe) if recipe else None
                     if old:
                         db.commit()
                         images.delete_image(old)
                         upgrade_progress["improved"] += 1
+                        checked = None
                 except Exception:
                     log.exception("Poprawa zdjęcia przepisu %s", recipe_id)
                     db.rollback()
+                # Bez skutku: przy kolejnym stuknięciu nie szukamy tego samego jeszcze raz,
+                # tylko pokazujemy przepis na liście do wyboru podobnego zdjęcia
+                if checked:
+                    checked_images.add(checked)
                 upgrade_progress["done"] += 1
     finally:
         upgrade_progress["running"] = False
