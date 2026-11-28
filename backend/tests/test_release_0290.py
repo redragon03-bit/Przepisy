@@ -55,3 +55,26 @@ def test_new_photo_leaves_the_list(client, monkeypatch):
     client.post(f"/api/recipes/{recipe['id']}/image-from-url", json={"url": "https://blog.pl/duze.jpg"})
     status = client.get("/api/recipes/image-upgrade").json()
     assert status["left"] == [] and status["low_res"] == 0
+
+
+def test_network_error_does_not_mark_as_checked(client, monkeypatch):
+    _recipe_with_image(client, picture(320, 240))
+
+    def broken(url):
+        raise RuntimeError("chwilowy brak sieci")
+
+    monkeypatch.setattr(image_search, "upgrade_image", broken)
+    client.post("/api/recipes/image-upgrade")
+    status = client.get("/api/recipes/image-upgrade").json()
+    assert status["unchecked"] == 1 and status["left"] == []
+
+
+def test_small_photo_picked_by_hand_stays_on_list(client, monkeypatch):
+    recipe = _recipe_with_image(client, picture(320, 240))
+    _no_bigger_version(monkeypatch)
+    client.post("/api/recipes/image-upgrade")
+    monkeypatch.setattr(image_search.images, "fetch_best", lambda url: picture(300, 200, color=(10, 10, 200)))
+    client.post(f"/api/recipes/{recipe['id']}/image-from-url", json={"url": "https://blog.pl/male.jpg"})
+    status = client.get("/api/recipes/image-upgrade").json()
+    # Nadal rozmazane, ale nie wraca do „sprawdź stronę źródłową” - zostaje na liście
+    assert status["unchecked"] == 0 and [r["id"] for r in status["left"]] == [recipe["id"]]

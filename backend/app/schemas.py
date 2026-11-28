@@ -350,6 +350,12 @@ class MoreImageCandidates(BaseModel):
     round: int = Field(1, ge=0, le=50)  # która prośba o "inne"
 
 
+class LowResRecipe(BaseModel):
+    id: int
+    title: str
+    thumb_url: str | None
+
+
 class ImageUpgradeProgress(BaseModel):
     running: bool
     done: int
@@ -361,13 +367,7 @@ class ImageUpgradeProgress(BaseModel):
     # Ile z nich jeszcze nie sprawdzaliśmy na stronie źródłowej
     unchecked: int
     # Sprawdzone bez skutku: do wyboru podobnego zdjęcia z internetu
-    left: list["LowResRecipe"]
-
-
-class LowResRecipe(BaseModel):
-    id: int
-    title: str
-    thumb_url: str | None
+    left: list[LowResRecipe]
 
 
 class ImageSearchProgress(BaseModel):

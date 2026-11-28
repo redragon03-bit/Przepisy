@@ -552,6 +552,7 @@ def image_from_url(recipe_id: int, data: ImageFromUrl, db: Session = Depends(get
         raise HTTPException(400, "Nie udało się pobrać tego zdjęcia - wybierz inne") from exc
     images.delete_image(recipe.image)
     recipe.image = filename
+    image_search.chosen_by_hand(filename)
     db.commit()
     return to_out(recipe, Marks(db, user))
 
@@ -566,5 +567,6 @@ def upload_main_image(recipe_id: int, file: UploadFile, db: Session = Depends(ge
         raise HTTPException(400, "Nie udało się odczytać obrazka") from exc
     images.delete_image(recipe.image)
     recipe.image = filename
+    image_search.chosen_by_hand(filename)
     db.commit()
     return to_out(recipe, Marks(db, user))

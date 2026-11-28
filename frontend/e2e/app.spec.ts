@@ -1647,7 +1647,7 @@ test("porządki: rozmazane zdjęcia bez większej wersji - lista z wyborem podob
   });
   await page.route("**/api/recipes/*/image-candidates", (route) => route.fulfill({ json: [pixel, pixel + "#2"] }));
   await page.route("**/api/recipes/102/keep-image", (route) => {
-    status = { ...status, low_res: 1, left: status.left.filter((r) => r.id !== 102) };
+    status = { ...status, low_res: status.low_res - 1, left: status.left.filter((r) => r.id !== 102) };
     route.fulfill({ json: status });
   });
   await login(page);
@@ -1657,8 +1657,12 @@ test("porządki: rozmazane zdjęcia bez większej wersji - lista z wyborem podob
   await expect(page.getByText(/Rozmazane zdjęcia \(2\)/)).toBeVisible();
   await expect(page.getByRole("button", { name: /Popraw rozmazane zdjęcia/ })).toHaveCount(0);
   const row = page.getByRole("button", { name: /Pierogi ruskie/ });
-  // Długi tytuł zawija się w ramce wiersza
-  const fits = await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  // Długi tytuł zawija się: wiersz mieści się w karcie i tekst nie wychodzi poza wiersz
+  const fits = await row.evaluate((el) => {
+    const card = el.closest("section.box")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return el.scrollWidth <= el.clientWidth + 1 && box.left >= card.left - 1 && box.right <= card.right + 1;
+  });
   expect(fits).toBe(true);
 
   // Stuknięcie w przepis pokazuje podobne zdjęcia z internetu do wyboru
@@ -1667,10 +1671,22 @@ test("porządki: rozmazane zdjęcia bez większej wersji - lista z wyborem podob
   await expect(page.getByRole("button", { name: /Pokaż inne/ })).toBeVisible();
   await page.screenshot({ path: "test-results/porzadki-rozmazane-lista.png" });
 
-  // „Zostaw obecne zdjęcie” chowa drugi przepis z listy
+  // Wybór zdjęcia zapisuje je raz (podwójne stuknięcie nie wysyła drugiego) i przepis znika z listy
+  let saves = 0;
+  await page.route("**/api/recipes/101/image-from-url", async (route) => {
+    saves += 1;
+    await new Promise((r) => setTimeout(r, 300));
+    status = { ...status, low_res: status.low_res - 1, left: status.left.filter((r) => r.id !== 101) };
+    route.fulfill({ json: { id: 101, title: "Pierogi ruskie" } });
+  });
+  await page.locator(".low-res-list .candidates button").first().dblclick();
+  await expect(page.getByRole("button", { name: /Pierogi ruskie/ })).toHaveCount(0);
+  expect(saves).toBe(1);
+
+  // „Zostaw obecne zdjęcie” chowa drugi przepis z listy, a po nim wraca zwykły przycisk
   await page.getByRole("button", { name: /Zupa krem z dyni/ }).click();
   await page.getByRole("button", { name: "Zostaw obecne zdjęcie" }).click();
   await expect(page.getByRole("button", { name: /Zupa krem z dyni/ })).toHaveCount(0);
-  await expect(page.getByText(/Rozmazane zdjęcia \(1\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Popraw rozmazane zdjęcia \(0\)/ })).toBeDisabled();
   expect(upgradeStarted).toBe(false);
 });

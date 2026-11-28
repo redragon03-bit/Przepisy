@@ -1122,7 +1122,15 @@ span.drag-handle:not(.step-number) {
   margin: 0 0 8px;
   padding: 0;
   display: grid;
+  /* minmax(0, ...) - długi tytuł nie poszerzy listy poza kartę */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+
+/* „Zostaw obecne zdjęcie”: pełny obszar do stuknięcia, równo z krawędzią */
+.low-res-list button.link {
+  min-height: 44px;
+  padding: 6px 0;
 }
 
 .low-res-row {
@@ -1145,6 +1153,10 @@ span.drag-handle:not(.step-number) {
   border-radius: 10px;
   object-fit: cover;
   background: var(--surface-2);
+}
+
+.low-res-row > span:last-child {
+  flex: none;
 }
 
 .low-res-title {

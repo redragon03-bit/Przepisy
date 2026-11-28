@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, AuthStatus, DuplicateGroup, ImageSearchProgress, ImageUpgradeProgress, LowResRecipe } from "../api";
+import { cachedRecipe, cacheRecipe } from "../lib/recipeCache";
 import { useToast } from "../lib/toast";
 import ImageCandidates from "./recipe/ImageCandidates";
 
@@ -69,7 +70,8 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
 
   const upgradeImages = async () => {
     const status = await run(() => api.startImageUpgrade());
-    if (status) setUpgrade({ ...status, running: true });
+    // Liczniki z poprzedniego przebiegu zerujemy od razu, zanim serwer zacznie nowy
+    if (status) setUpgrade({ ...status, running: true, done: 0, total: status.unchecked });
   };
 
   const findImages = async () => {
@@ -136,29 +138,34 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
 function LowResList({ left, onChange }: { left: LowResRecipe[]; onChange: (status: ImageUpgradeProgress) => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const [candidates, setCandidates] = useState<string[] | null>(null);
-  const openRef = useRef<number | null>(null);
-  const { run, toast } = useToast();
+  const [keeping, setKeeping] = useState(false);
+  // Numer ostatniego rozwinięcia: spóźniona odpowiedź starszego wyszukiwania (także dla
+  // tego samego przepisu zamkniętego i otwartego ponownie) nie nadpisze nowszej
+  const request = useRef(0);
+  const { run } = useToast();
 
   const show = (id: number | null) => {
-    openRef.current = id;
+    request.current += 1;
     setOpen(id);
     setCandidates(null);
+    return request.current;
   };
 
   const toggle = async (id: number) => {
-    if (open === id) return show(null);
-    show(id);
+    if (open === id) return void show(null);
+    const mine = show(id);
     const found = await run(() => api.imageCandidates(id));
-    if (openRef.current !== id) return; // w międzyczasie rozwinięto inny przepis
-    if (!found) return show(null);
+    if (request.current !== mine) return;
+    if (!found) return void show(null);
     setCandidates(found);
-    if (!found.length) toast("Nie znalazłem podobnych zdjęć - stuknij „Pokaż inne” albo wgraj własne.");
   };
 
   const refresh = () => api.imageUpgradeStatus().then(onChange, () => undefined);
 
   const keep = async (id: number) => {
+    setKeeping(true);
     const status = await run(() => api.keepImage(id));
+    setKeeping(false);
     if (status) {
       show(null);
       onChange(status);
@@ -187,14 +194,15 @@ function LowResList({ left, onChange }: { left: LowResRecipe[]; onChange: (statu
                     key={r.id}
                     recipe={{ id: r.id }}
                     urls={candidates}
-                    onPicked={() => {
+                    onPicked={(saved) => {
+                      // Stare zdjęcie jest już usunięte z serwera - poprawiamy kopię offline, jeśli jest
+                      if (cachedRecipe(saved.id)) cacheRecipe(saved);
                       show(null);
-                      toast("Zmieniono zdjęcie.");
                       refresh();
                     }}
                     onClose={() => show(null)}
                   />
-                  <button type="button" className="link small" onClick={() => keep(r.id)}>
+                  <button type="button" className="link small" disabled={keeping} onClick={() => keep(r.id)}>
                     Zostaw obecne zdjęcie
                   </button>
                 </>

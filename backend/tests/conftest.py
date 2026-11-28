@@ -21,8 +21,13 @@ from app.main import app  # noqa: E402
 @pytest.fixture
 def client():
     from app import auth
+    from app.services import image_search
 
     auth._failures.clear()
+    # Pamięć „Popraw rozmazane zdjęcia” nie może przechodzić z testu do testu
+    image_search.checked_images.clear()
+    image_search.kept_images.clear()
+    image_search.upgrade_progress.update(running=False, done=0, improved=0, total=0)
     auth.forget_owner_name()
     Base.metadata.drop_all(engine)
     init_db()

@@ -187,8 +187,16 @@ kept_images: set[str] = set()
 def low_res_recipes(db) -> list[tuple[int, str, str]]:
     """Przepisy z rozmazanym zdjęciem (mniejszym niż images.LOW_RES), bez tych, które
     Darek kazał zostawić: (id, tytuł, nazwa pliku zdjęcia)."""
-    rows = db.query(Recipe.id, Recipe.title, Recipe.image).filter(Recipe.image.is_not(None))
+    rows = db.query(Recipe.id, Recipe.title, Recipe.image).filter(Recipe.image.is_not(None)).order_by(Recipe.id)
     return [(r.id, r.title, r.image) for r in rows if r.image not in kept_images and images.is_low_res(r.image)]
+
+
+def chosen_by_hand(filename: str) -> None:
+    """Zdjęcie wybrane ręcznie (z podpowiedzi albo z telefonu) nie pochodzi ze strony
+    źródłowej, więc nie ma sensu szukać tam jego większej wersji. Gdy też jest małe,
+    zostaje od razu na liście do wyboru innego zdjęcia."""
+    if images.is_low_res(filename):
+        checked_images.add(filename)
 
 
 def low_res_ids(db) -> list[int]:
@@ -252,6 +260,7 @@ def upgrade_low_res() -> None:
                 except Exception:
                     log.exception("Poprawa zdjęcia przepisu %s", recipe_id)
                     db.rollback()
+                    checked = None  # błąd to nie „brak większej wersji” - sprawdzimy ponownie
                 # Bez skutku: przy kolejnym stuknięciu nie szukamy tego samego jeszcze raz,
                 # tylko pokazujemy przepis na liście do wyboru podobnego zdjęcia
                 if checked:
