@@ -18,9 +18,9 @@ Stałe dane:
 - dodatek Przepisy: `f6f83020_przepisy`, log: `ha_get_logs` z `source=supervisor`;
 - dodatek Tailscale: `09716aab_tailscale`;
 - `todo.shopping_list` (wbudowana lista, bez opisów pozycji);
-- `notify.mobile_app_ivellios_darek`, `notify.mobile_app_iphone_katarzyna`;
+- powiadomienia: usługi z opcji `ha_notify` dodatku (nazwy w prywatnym repo `home-assistant-bibice`);
 - `sensor.przepisy_dzis`, `calendar.plan_posilkow`;
-- aplikacja: `https://przepisy.tail17212f.ts.net`.
+- aplikacja: `<adres-aplikacji>` (w prywatnym repo `home-assistant-bibice`).
 
 Przebieg: log dodatku (ostatnie błędy, kody HTTP, odpowiedzi HA) → stan encji
 i `supported_features` → wersja dodatku (`ha_get_app`) w porównaniu z

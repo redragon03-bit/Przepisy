@@ -16,10 +16,10 @@ przewodnik `ha_get_skill_guide`.
 | Dodatek Przepisy | slug `f6f83020_przepisy` |
 | Log dodatku | `ha_get_logs` z `source=supervisor` |
 | Lista zakupów | `todo.shopping_list` (wbudowana; **bez opisów pozycji**) |
-| Powiadomienia | opcja `ha_notify` = `mobile_app_ivellios_darek` (drugi telefon: `mobile_app_iphone_katarzyna`) |
+| Powiadomienia | opcja `ha_notify` (nazwy usług w prywatnym repo `home-assistant-bibice`) |
 | Plan dnia | `sensor.przepisy_dzis` (`backend/app/services/plan_sensor.py`) |
 | Kalendarz planu | `calendar.plan_posilkow` z integracji „Remote calendar”, URL `http://127.0.0.1:8000/api/calendar.ics?token=…` |
-| Adres aplikacji | `https://przepisy.tail17212f.ts.net` (Tailscale Service `svc:przepisy`); awaryjnie `http://100.111.105.7:8000` |
+| Adres aplikacji | `<adres-aplikacji>` (Tailscale Service `svc:przepisy`); awaryjnie `http://<adres-HA>:8000`; adresy w prywatnym repo `home-assistant-bibice` |
 
 ## Kolejność kroków
 

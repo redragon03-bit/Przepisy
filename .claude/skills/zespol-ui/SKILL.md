@@ -47,6 +47,8 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 - **Limit: 3 rundy na zadanie.** Ten sam problem dwa razy z rzędu albo 3 × FAIL =
   stop: napisz Dariuszowi, co blokuje, ze zrzutem i ostatnim błędem. Nie próbuj dalej.
 - Test NIESTABILNY: nie licz jako PASS; zgłoś Dariuszowi osobno.
+- FAIL tylko z powodu „NIE URUCHOMIONO (środowisko)” (np. Windows blokuje `lxml`) nie wraca
+  do budowniczego i nie liczy się do limitu rund. Przejdź do recenzji i PR, te kontrole zrobi CI.
 
 ## 4. Recenzja
 
@@ -67,7 +69,8 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 Nigdy nie scalaj PR ani nie aktualizuj dodatku sam. Gdy spełnione jest WSZYSTKO naraz,
 napisz Dariuszowi, że PR jest gotowy, i zapytaj wprost: „scalę i zaktualizuję dodatek w HA, OK?”:
 
-- bramka PASS dla ostatniego commita (plik bramki istnieje - hook to sprawdza),
+- bramka PASS dla ostatniego commita albo, gdy lokalnie się nie da, FAIL wyłącznie z
+  „NIE URUCHOMIONO (środowisko)” i zielone CI dla tych kontroli,
 - recenzja `BLOKUJĄCE: 0`,
 - CI na PR zielone (wszystkie joby),
 - brak zmian wymagających zgody: schemat bazy, nowe zależności, nowe płatne wywołania AI,

@@ -7,17 +7,20 @@ stosujemy do obu: polecenia powłoki i ścieżki plików są wyciągane z obu fo
 
 Dostaje na stdin JSON z nazwą narzędzia i jego argumentami. Odpowiada:
 - deny  - polecenie niszczące albo wyciek sekretów; agent musi zapytać Dariusza,
-- ask   - krok wymagający zielonej bramki, a bramki nie ma (Claude Code pyta człowieka),
+- ask   - krok wymagający zgody Dariusza (Claude Code pyta człowieka): zmiany w HA, push,
+          scalenie PR, aktualizacja dodatku, zmiana hooków, ustawień i ról agentów,
 - nic   - zwykła praca, przepuszczamy.
 
 Zielona bramka to plik <git-common-dir>/brama.json zapisany przez agenta
 `straznik-weryfikacji` (`python3 .claude/hooks/straz.py zapisz-brame <sha>`) po tym, jak
 przeszły wszystkie kontrole z CI i recenzja nie ma uwag blokujących. Plik leży w
-katalogu .git, więc widzą go wszystkie worktree i nie trafia do repozytorium.
+katalogu .git, więc widzą go wszystkie worktree i nie trafia do repozytorium. Bramka
+to warunek, nie zgoda: scalenie i aktualizacja dodatku zawsze pytają Dariusza.
 """
 
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -26,15 +29,21 @@ import time
 # Ile godzin zielona bramka jest ważna
 BRAMA_WAZNA_H = 3
 
+# `git push` jako podpolecenie, także z przełącznikami gita przed nim
+# (git -C <ścieżka> -c "<opcja>" --no-pager push). Słowo „push” w opisie commita
+# (git commit -m "push ...") to argument innego podpolecenia, więc się nie liczy.
+_ARG = r"""("[^"]*"|'[^']*'|\S+)"""
+GIT_PUSH = r"\bgit(\s+(-[Cc]\s+" + _ARG + r"|--?[\w-]+(=" + _ARG + r")?))*\s+[\"']?push\b"
+
 # Polecenia, których agent nigdy nie uruchamia sam
 ZAKAZANE_BASH = [
     (r"\brm\s+(-\S+\s+)*-[a-zA-Z]*r", "rm -r usuwa całe katalogi bez kosza"),
     (
-        r"\bgit\s+push\b.*(--force\b|--force-with-lease\b|\s-f\b|\s\+\S)",
+        GIT_PUSH + r"[^|;&\n]*(--force\b|--force-with-lease\b|\s-f\b|\s\+\S)",
         "force push nadpisuje historię",
     ),
     (
-        r"\bgit\s+push\b.*\b(origin\s+)?(HEAD:)?(refs/heads/)?main\b",
+        GIT_PUSH + r"[^|;&\n]*\b(origin\s+)?(HEAD:)?(refs/heads/)?main\b",
         "push prosto na main - zmiany idą przez PR",
     ),
     (r"\bgit\s+reset\s+--hard\b", "reset --hard kasuje niezapisaną pracę"),
@@ -71,14 +80,38 @@ ZAKAZANE_BASH = [
     ),
 ]
 
+# Polecenia, które zawsze wymagają zgody Dariusza (Claude Code pyta człowieka)
+PYTAJ_BASH = [
+    (GIT_PUSH, "push wysyła zmiany do GitHuba"),
+    (r"\bgh\b[^|;&\n]*\spr\s+merge\b", "scalenie PR"),
+    # Wywołanie API może mieć zapytanie GraphQL w kilku liniach, więc tu nowa linia nie kończy
+    (r"\bgh\b[^|;&]*\sapi\b[^|;&]*(/merges?\b|mergePullRequest|AutoMerge)", "scalenie PR przez API"),
+    # Zapis do hooków, ustawień i ról agentów (albo całego .claude): polecenie zapisujące
+    # przed ścieżką. Wzorce tekstowe chronią przed pomyłką, nie przed celowym obejściem.
+    (
+        r"(>|\btee\b|\bcp\b|\bmv\b|\bln\b|\brm\b|\bsed\b[^|;&\n]*\s-i|\bperl\b[^|;&\n]*\s-i|"
+        r"\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bCopy-Item\b|\bMove-Item\b|"
+        r"\bRename-Item\b|\bNew-Item\b|\bRemove-Item\b|\bdel\b|\bcopy\b|\bcpi\b|\bmove\b|\bmi\b|"
+        r"\bren\b|\brni\b|\bni\b|\bsc\b|\bac\b|\bpatch\b|\btar\b|\bunzip\b|"
+        r"\bgit\b[^|;&\n]*\s(checkout|restore|apply|mv|rm)\b)"
+        r"[^|;&\n]*\.claude([/\\]+(hooks|agents|settings)|(?=[\"'\s]|$))",
+        "zmiana hooków, ustawień albo ról agentów",
+    ),
+]
+
 # Narzędzia powłoki: Claude Code (Bash) i Copilot (powershell/bash; write_* wpisuje
 # tekst do już otwartej powłoki, więc to też polecenie)
 POWLOKI = {"Bash", "powershell", "bash", "write_powershell", "write_bash"}
 # Narzędzia plikowe: Claude Code (Read/Edit/Write) i Copilot (view/edit/create,
 # apply_patch, wyszukiwanie rg/grep/glob)
 PLIKOWE = {"Read", "Edit", "Write", "view", "edit", "create", "apply_patch", "rg", "grep", "glob"}
+# Narzędzia plikowe, które zapisują
+ZAPISUJACE = {"Edit", "Write", "edit", "create", "apply_patch"}
 # .env, także jako maska wyszukiwania (.env*, *.env), ale nie .env.example
 PLIK_ENV = re.compile(r"(^|/)[*?]*\.env[*?]*$")
+# Hooki, ustawienia i role agentów: zmiana tylko po zgodzie Dariusza. Także w worktree,
+# bo agent pracujący w worktree uruchamia hook z własnej kopii repo.
+PLIK_CHRONIONY = re.compile(r"(^|/)\.claude/+(hooks/|agents/|settings[^/]*\.json$)", re.IGNORECASE)
 LATKA_PLIK = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): *(.+?)\s*$", re.M)
 
 # Narzędzia Home Assistant, które zawsze wymagają zgody Dariusza
@@ -87,9 +120,9 @@ HA_ZAKAZANE = re.compile(
     r"(__|-)ha_(restart|reload_core|remove_\w+|config_remove_\w+|config_delete_\w+|manage_backup)$",
     re.IGNORECASE,
 )
-# Narzędzia, które wolno użyć samodzielnie tylko przy zielonej bramce
+# Scalenie PR i aktualizacja dodatku: zawsze pytamy, bramka tylko uzupełnia opis
 WYMAGA_BRAMY = re.compile(
-    r"(mcp__github__merge_pull_request|[\w-]*-merge_pull_request|(__|-)ha_manage_app|(__|-)ha_manage_updates)$",
+    r"((__|-)merge_pull_request|(__|-)ha_manage_app|(__|-)ha_manage_updates)$",
     re.IGNORECASE,
 )
 
@@ -163,6 +196,15 @@ def sciezki(narzedzie, wejscie):
     return wynik
 
 
+def normuj(sciezka):
+    """Ścieżka w jednej postaci: / zamiast \\, bez ./ i ../, bez końcowych kropek i spacji
+    w członach (Windows je obcina) i bez strumienia NTFS (plik::$DATA)."""
+    s = sciezka.replace("\\", "/").strip()
+    czlony = [c.rstrip(". ") or c for c in s.split("/")]
+    s = posixpath.normpath("/".join(czlony)) if s else s
+    return re.sub(r"(?<=[^/:]):[^/]*$", "", s)
+
+
 def sprawdz(dane):
     """Zwraca (decyzja, powód) albo None, gdy przepuszczamy."""
     narzedzie = dane.get("tool_name") or dane.get("toolName") or ""
@@ -183,12 +225,20 @@ def sprawdz(dane):
                     "deny",
                     f"Zablokowane: {powod}. Zapytaj Dariusza albo zrób to inaczej.",
                 )
+        for wzor, powod in PYTAJ_BASH:
+            if re.search(wzor, polecenie, re.IGNORECASE):
+                return "ask", f"Wymaga zgody Dariusza: {powod}."
         return None
 
     if narzedzie in PLIKOWE:
-        for sciezka in sciezki(narzedzie, wejscie):
-            if PLIK_ENV.search(sciezka.replace("\\", "/").strip()):
+        lista = [normuj(s) for s in sciezki(narzedzie, wejscie)]
+        for sciezka in lista:
+            if PLIK_ENV.search(sciezka):
                 return "deny", "Plik .env zawiera sekrety - nie czytamy go i nie zmieniamy."
+        if narzedzie in ZAPISUJACE:
+            for sciezka in lista:
+                if PLIK_CHRONIONY.search(sciezka):
+                    return "ask", "Zmiana hooków, ustawień albo ról agentów wymaga zgody Dariusza."
         return None
 
     if HA_ZAKAZANE.search(narzedzie):
@@ -197,8 +247,8 @@ def sprawdz(dane):
     if WYMAGA_BRAMY.search(narzedzie):
         ok, powod = brama_zielona()
         if ok:
-            return None
-        return "ask", f"Merge/aktualizacja bez zielonej bramki: {powod}."
+            return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza ({powod})."
+        return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza, brak zielonej bramki: {powod}."
 
     return None
 
@@ -219,7 +269,9 @@ def main():
     try:
         dane = json.load(sys.stdin)
     except ValueError:
-        return
+        # Nie wiemy, o co agent prosi - blokujemy (fail-closed)
+        print("straz: nieczytelne wejście hooka, blokuję", file=sys.stderr)
+        sys.exit(2)
     wynik = sprawdz(dane)
     if wynik:
         odpowiedz(*wynik)

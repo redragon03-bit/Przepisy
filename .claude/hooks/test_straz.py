@@ -39,7 +39,6 @@ def test_blokuje_niszczace():
 
 def test_przepuszcza_zwykla_prace():
     for cmd in [
-        "git push -u origin claude/project-thread-p4kf3v",
         "rm -f /tmp/x.png",
         "cat .env.example",
         "cd backend && pytest -q",
@@ -66,13 +65,13 @@ def test_plik_env():
 def test_ha():
     assert (
         straz.sprawdz(
-            {"tool_name": "mcp__Home_Assistant_Ivellios__ha_restart", "tool_input": {}}
+            {"tool_name": "mcp__Home_Assistant_Dom__ha_restart", "tool_input": {}}
         )[0]
         == "ask"
     )
     assert (
         straz.sprawdz(
-            {"tool_name": "mcp__Home_Assistant_Ivellios__ha_get_logs", "tool_input": {}}
+            {"tool_name": "mcp__Home_Assistant_Dom__ha_get_logs", "tool_input": {}}
         )
         is None
     )
@@ -84,7 +83,9 @@ def test_merge_wymaga_bramy(tmp_path, monkeypatch):
     merge = {"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}
     assert straz.sprawdz(merge)[0] == "ask"
     straz.zapisz_brame("abc123")
-    assert straz.sprawdz(merge) is None
+    # zielona bramka to warunek, nie zgoda: nadal pytamy, z informacją o bramce
+    decyzja, powod = straz.sprawdz(merge)
+    assert decyzja == "ask" and "PASS" in powod
     plik = tmp_path / ".git" / "brama.json"
     dane = json.loads(plik.read_text())
     dane["czas"] = int(time.time()) - 4 * 3600
@@ -154,8 +155,8 @@ def test_copilot_apply_patch():
 
 
 def test_copilot_mcp_nazwy(tmp_path, monkeypatch):
-    assert narzedzie("Home_Assistant_Ivellios-ha_restart", {}) == "ask"
-    assert narzedzie("Home_Assistant_Ivellios-ha_get_logs", {}) is None
+    assert narzedzie("Home_Assistant_Dom-ha_restart", {}) == "ask"
+    assert narzedzie("Home_Assistant_Dom-ha_get_logs", {}) is None
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
     assert narzedzie("github-mcp-server-merge_pull_request", {}) == "ask"
@@ -180,9 +181,155 @@ def test_uwagi_z_recenzji():
     assert narzedzie("glob", {"pattern": "**/.env.example"}) is None
     assert narzedzie("glob", {"pattern": "**/*.py"}) is None
     # wielkość liter w nazwach MCP
-    assert narzedzie("Home_Assistant_Ivellios-HA_RESTART", {}) == "ask"
+    assert narzedzie("Home_Assistant_Dom-HA_RESTART", {}) == "ask"
 
 
 def test_format_copilot_camelcase():
     dane = {"toolName": "view", "toolArgs": {"path": "x/.env"}}
     assert straz.sprawdz(dane)[0] == "deny"
+
+
+def test_matcher_obejmuje_prawdziwe_nazwy_mcp():
+    # Hook musi być wywołany dla narzędzi HA i GitHuba pod nazwami z Claude (np. łącznik
+    # claude.ai ma prefiks mcp__claude_ai_...). Sprawdzamy dopasowanie całej nazwy.
+    import re
+
+    ustawienia = json.loads(
+        pathlib.Path(__file__).parents[1].joinpath("settings.json").read_text(encoding="utf-8")
+    )
+    matcher = ustawienia["hooks"]["PreToolUse"][0]["matcher"]
+    for nazwa in [
+        "mcp__claude_ai_Home_Assistant_Dom__ha_restart",
+        "mcp__claude_ai_Home_Assistant_Dom__ha_manage_app",
+        "mcp__Home_Assistant__ha_remove_entity",
+        "mcp__github__merge_pull_request",
+        "Bash",
+        "Edit",
+    ]:
+        assert re.fullmatch(matcher, nazwa), nazwa
+
+
+def test_ha_prawdziwa_nazwa_lacznika():
+    assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__ha_restart", {}) == "ask"
+    assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__ha_manage_app", {}) == "ask"
+    assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__ha_get_logs", {}) is None
+
+
+def test_push_i_scalanie_pytaja():
+    for cmd in [
+        "git push -u origin feature/x",
+        'git -C C:/projekty/Przepisy -c credential.helper= -c "credential.helper=!gh auth git-credential" push -u origin feature/x',
+        "gh pr merge 126 --merge",
+        "gh -R redragon03-bit/Przepisy pr merge 126",
+        "gh api -X PUT repos/o/r/pulls/1/merge",
+        "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+    ]:
+        assert bash(cmd) and bash(cmd)[0] == "ask", cmd
+    for cmd in ["gh pr view 126", "gh pr checks 126", "gh api repos/o/r/pulls/1", "git status"]:
+        assert bash(cmd) is None, cmd
+
+
+def test_zakazy_push_z_przelacznikami_przed_podpoleceniem():
+    for cmd in [
+        "git -C C:/projekty/Przepisy push origin main",
+        'git -c "credential.helper=!gh auth git-credential" push --force origin x',
+    ]:
+        assert bash(cmd)[0] == "deny", cmd
+
+
+def test_chronione_pliki_agentow():
+    for sciezka in [
+        "C:/projekty/Przepisy/.claude/hooks/straz.py",
+        r"C:\projekty\Przepisy-wt\x\.claude\settings.json",
+        ".claude/settings.local.json",
+        ".claude/agents/diagnosta-ha.md",
+    ]:
+        assert narzedzie("Edit", {"file_path": sciezka}) == "ask", sciezka
+        assert narzedzie("Write", {"file_path": sciezka}) == "ask", sciezka
+        assert narzedzie("Read", {"file_path": sciezka}) is None, sciezka
+    assert narzedzie("create", {"path": ".claude/hooks/nowy.py", "file_text": ""}) == "ask"
+    latka = "*** Begin Patch\n*** Update File: .claude/hooks/straz.py\n@@\n-a\n+b\n*** End Patch\n"
+    assert narzedzie("apply_patch", latka) == "ask"
+    # skille i inne pliki .claude zmieniamy normalnie
+    assert narzedzie("Edit", {"file_path": ".claude/skills/zespol-ui/SKILL.md"}) is None
+    assert narzedzie("Edit", {"file_path": "frontend/src/styles.css"}) is None
+
+
+def test_chronione_pliki_w_powloce():
+    for cmd in [
+        "cp /tmp/straz.py .claude/hooks/straz.py",
+        "echo x > .claude/settings.json",
+        "sed -i s/a/b/ .claude/hooks/straz.py",
+        "git checkout main -- .claude/hooks",
+        r"Set-Content -Path .claude\agents\x.md -Value a",
+        "rm .claude/hooks/straz.py",
+    ]:
+        assert bash(cmd) and bash(cmd)[0] == "ask", cmd
+    for cmd in [
+        "cat .claude/hooks/straz.py",
+        "python3 -m pytest -q .claude/hooks 2>&1",
+        "git diff main -- .claude/hooks",
+        "grep -n matcher .claude/settings.json",
+    ]:
+        assert bash(cmd) is None, cmd
+
+
+def test_poprawki_z_drugiej_recenzji():
+    # „push” w opisie commita albo PR to nie wysyłka; git stash push to praca lokalna
+    for cmd in [
+        'git commit -m "Strażnik: push na main zablokowany"',
+        'git commit -m "fix push --force rule"',
+        "git stash push -m wip",
+        "git log --grep push",
+    ]:
+        assert bash(cmd) is None, cmd
+    # push w cudzysłowie i z --no-pager nadal łapany
+    assert bash('git "push" origin main')[0] == "deny"
+    assert bash("git --no-pager push origin feature/x")[0] == "ask"
+    # scalenie przez API: wieloliniowe GraphQL, /merges, auto-merge
+    for cmd in [
+        "gh api graphql -f query='\nmutation { mergePullRequest(input: {}) { clientMutationId } }'",
+        "gh api -X POST repos/o/r/merges -f base=main -f head=feature/x",
+        "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'",
+    ]:
+        assert bash(cmd)[0] == "ask", cmd
+    # cały katalog .claude i aliasy PowerShell
+    for cmd in [
+        "mv .claude .claude_bak",
+        "git checkout main -- .claude",
+        "tee .claude/hooks/straz.py",
+        r"copy x .claude\hooks\straz.py",
+        "Out-File -FilePath .claude/settings.json",
+        "git restore .claude/agents",
+    ]:
+        assert bash(cmd) and bash(cmd)[0] == "ask", cmd
+    # serwer MCP GitHuba pod inną nazwą
+    assert narzedzie("mcp__claude_ai_GitHub__merge_pull_request", {}) == "ask"
+    # ścieżki niekanoniczne
+    for sciezka in [
+        "C:/projekty/Przepisy/.claude/./hooks/straz.py",
+        "C:/projekty/Przepisy/frontend/../.claude/hooks/straz.py",
+        ".claude./hooks/straz.py",
+        ".claude/settings.json::$DATA",
+    ]:
+        assert narzedzie("Write", {"file_path": sciezka}) == "ask", sciezka
+    assert narzedzie("Read", {"file_path": ".env."}) == "deny"
+    # łatka Copilota: dodanie i przeniesienie pliku
+    for naglowek in [
+        "*** Add File: .claude/hooks/x.py",
+        "*** Update File: a.py\n*** Move to: .claude/agents/x.md",
+    ]:
+        latka = f"*** Begin Patch\n{naglowek}\n+a\n*** End Patch\n"
+        assert narzedzie("apply_patch", latka) == "ask", naglowek
+
+
+def test_nieczytelne_wejscie_blokuje():
+    import sys
+
+    wynik = subprocess.run(
+        [sys.executable, "-I", str(pathlib.Path(__file__).with_name("straz.py"))],
+        input="to nie jest JSON",
+        capture_output=True,
+        text=True,
+    )
+    assert wynik.returncode == 2
