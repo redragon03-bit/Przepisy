@@ -1,5 +1,33 @@
 @GEMINI.md
 
+## Dwa tryby pracy: Herdr i szybki
+
+Na początku sprawdź, gdzie działasz: `command -v hc`.
+
+- **Tryb Herdr** (laptop Darka, `hc` jest): pełny przebieg z „Praca zespołowa” i
+  „Kto za co odpowiada” poniżej. To domyślna droga dla większych zmian.
+- **Szybki tryb** (`hc` nie ma: Claude desktop, claude.ai, sesja w chmurze). Darek zleca coś na
+  szybko z telefonu. Wtedy:
+  1. Pracuj według GEMINI.md: gałąź `feature/<nazwa>` od `origin/main`, wersja dodatku według
+     „Wydanie nowej wersji dodatku” (punkty 1–4).
+  2. Uruchom te kontrole z „Kontrole przed pushem”, które się da (w chmurze na Linuksie backend
+     i e2e zwykle działają). Czego nie da się uruchomić, napisz wprost.
+  3. Zamiast `agy` i Copilota zrób przegląd wewnętrznym subagentem `recenzent-zmian`, a przy
+     zmianach bezpieczeństwa, hooków albo `.claude/` także `audytor-bezpieczenstwa`.
+  4. Push gałęzi i PR. Gdy `gh pr create` nie działa (np. brak GraphQL), użyj
+     `gh api repos/redragon03-bit/Przepisy/pulls -f title=... -f head=<gałąź> -f base=main -f body=...`.
+  5. Na górze opisu PR dodaj linię `⚠️ Szybki tryb: bez recenzji agy/Copilota` i wypisz
+     kontrole, których nie uruchomiono.
+  6. Nie scalaj i nie aktualizuj dodatku sam. Darek zdecyduje: scali po zielonym CI albo zleci
+     recenzję w Herdr. Aktualizację dodatku po jego zgodzie możesz zrobić przez konektor
+     Home Assistant, jeśli jest dostępny.
+
+  Ścieżki `C:/...`, `hc`, `agy`, `copilot` i raporty w folderze `Temp` dotyczą tylko trybu Herdr.
+- **Recenzja PR z szybkiego trybu (w Herdr):** gdy Darek prosi o recenzję takiego PR,
+  pobierz jego gałąź (`git fetch origin <gałąź>`, osobny worktree albo checkout), zrób punkty 1–4
+  z „Praca zespołowa” (diff względem `origin/main`), poprawki pushuj na tę samą gałąź, a linię
+  `⚠️ Szybki tryb` w opisie PR zamień na wynik recenzji.
+
 ## Praca zespołowa
 
 Jesteś głównym agentem w tym repo. Po każdej zmianie kodu (nie tylko dokumentacji),
