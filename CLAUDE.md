@@ -66,3 +66,50 @@ podsumowaniu napisz, że Copilot nie był potrzebny.
    - **przyjęte** uwagi (kto zgłosił, co poprawiłeś),
    - **odrzucone** uwagi (kto zgłosił, dlaczego odrzuciłeś),
    - czy Copilot był dostępny i czy kontrole przeszły.
+
+## Kto za co odpowiada
+
+Role są opisane w `.claude/agents/` (nazwy plików zostają). Dłuższe role uruchamiasz przez `hc`
+w osobnym terminalu, żeby Darek widział je w Herdr (nazwa terminala w nawiasie). Krótkie
+sprawdzenia robisz wewnętrznym subagentem (narzędzie Agent). `agy` i Copilot działają
+przez `hc` jak w „Praca zespołowa”.
+
+| Sytuacja | Kto | Jak |
+| --- | --- | --- |
+| zgłoszenie UI na iPhonie (zmiana kodu, test e2e, zrzuty) | `budowniczy-ui` (`ui-iphone-<nazwa>`) | `hc`, osobny worktree; przebieg ze skilla `zespol-ui` |
+| odtworzenie błędu, sprawdzenie poprawki UI | `tester-iphone` (`tester`) | `hc` |
+| zmiana logowania, haseł, tokenów, hooków, `.claude/` albo uprawnień | `audytor-bezpieczenstwa` (`audytor`) | `hc`, raport `przepisy-review/audyt.md` |
+| szybki przegląd diffu przed pushem | `recenzent-zmian` | subagent |
+| komplet kontroli z CI przed PR | `straznik-weryfikacji` | subagent |
+| coś nie działa między aplikacją a HA | `diagnosta-ha` | subagent (tylko narzędzia HA do odczytu) |
+| każda zmiana kodu | `agy` | `hc` (`review-agy`) |
+| zmiana ponad ok. 100 linii, bezpieczeństwo albo hooki | Copilot | `hc` (`review-copilot`) |
+| scalenie PR i aktualizacja dodatku | Ty, skill `wydanie-dodatku` | **tylko po zgodzie Darka** |
+
+**Uruchamianie roli przez `hc`:**
+```sh
+hc run --bg --name audytor --cwd C:/projekty/Przepisy claude --agent audytor-bezpieczenstwa "<zadanie>. Nie uruchamiaj innych agentów."
+```
+- `tester` tak samo, z `--agent tester-iphone`.
+- Tryb uprawnień: rola dziedziczy domyślny tryb Darka (teraz auto). Nie podawaj
+  `--dangerously-skip-permissions` ani `--permission-mode bypassPermissions`. Hook strażnika i lista
+  `tools:` z pliku roli działają także w terminalu `hc`.
+- `ui-iphone-<nazwa>` (osobna nazwa dla każdego zadania, żeby równoległe terminale nie kolidowały):
+  najpierw `git fetch origin main` i worktree poza repo
+  (`git worktree add ../Przepisy-wt/<nazwa> -b feature/<nazwa> origin/main`), potem `--cwd` na ten katalog i `--agent budowniczy-ui`. Zadanie podaj w formacie z pliku roli. Worktree usuń po scaleniu, bez `--force`.
+- Przed startem `mkdir -p` folderu raportów i usuń stary raport tej roli. W treści zadania nie używaj
+  backticków ani znaku dolara (w podwójnych cudzysłowach bash wykona `$(...)` i rozwinie zmienne). Po starcie `hc read <nazwa>`, jak przy recenzentach
+  (okno zaufania folderu, czy zadanie dotarło). Czekasz przez `hc wait`, wynik czytasz z raportu
+  albo `hc read <nazwa>`. Po pracy `hc kill <nazwa>; hc rm <nazwa>`.
+- Prośby roli o zgodę (status `blocked`): sam zatwierdzasz jednorazowo polecenia do odczytu
+  (git do odczytu, `grep`) i kontrole z „Kontrole przed pushem” w GEMINI.md. `npm ci` i `pip install -r`
+  tylko wtedy, gdy `git diff origin/main -- frontend/package*.json backend/requirements*.txt` jest pusty;
+  `export_types` tylko z przekierowaniem do `../frontend/src/api-types.ts`. Push, `gh`, narzędzia
+  HA, instalacja nowych pakietów, zapis poza worktree lub folderem raportów i wszystko inne: pytasz Darka.
+- Role nie scalają PR, nie aktualizują dodatku i nie uruchamiają innych agentów. Ich uwagi oceniasz
+  krytycznie, tak jak raporty `agy` i Copilota.
+- Na tym laptopie backend nie startuje (Kontrola inteligentnych aplikacji blokuje bibliotekę `lxml`),
+  więc zrzuty i e2e testera oraz budowniczego polegają na CI (artefakt `e2e-test-results`). Budowniczy
+  pisze wtedy test i poprawkę bez zrzutu przed, strażnik oznacza pytest i e2e jako „NIE URUCHOMIONO
+  (środowisko)” i nie daje PASS. O gotowości PR decyduje zielone CI, a o scaleniu Darek. Napisz to
+  Darkowi wprost, nie udawaj lokalnego testu.

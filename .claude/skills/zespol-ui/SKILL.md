@@ -1,6 +1,6 @@
 ---
 name: zespol-ui
-description: Orkiestrator zespołu agentów dla poprawek interfejsu Przepisy na iPhonie - dzieli zgłoszenie na zadania, uruchamia budowniczego w osobnym worktree, bramkę weryfikacji i recenzenta, robi PR, a przy zielonych kontrolach sam scala i aktualizuje dodatek w HA. Użyj, gdy Dariusz zgłasza jedną lub kilka poprawek UI.
+description: Orkiestrator zespołu agentów dla poprawek interfejsu Przepisy na iPhonie - dzieli zgłoszenie na zadania, uruchamia budowniczego w osobnym worktree, bramkę weryfikacji i recenzenta, robi PR i przy zielonych kontrolach pyta Dariusza o scalenie i aktualizację dodatku w HA. Użyj, gdy Dariusz zgłasza jedną lub kilka poprawek UI.
 ---
 
 # Zespół UI - przebieg orkiestratora
@@ -20,7 +20,7 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
               │         │ BLOKUJĄCE: n  ──► n>0: wróć do budowniczego
               ├──► tester-iphone      (opcjonalnie: scenariusz Dariusza od początku do końca)
               ▼
-           PR ──► CI ──► merge (sam, jeśli bramka) ──► obraz Docker ──► aktualizacja w HA
+           PR ──► CI ──► pytanie do Dariusza ──► merge ──► obraz Docker ──► aktualizacja w HA
 ```
 
 ## 1. Przyjęcie zgłoszenia
@@ -34,8 +34,10 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
 
 ## 2. Budowa (równolegle, gdy zadania dotyczą różnych plików)
 
-Wywołaj `budowniczy-ui` przez narzędzie Agent z `isolation: "worktree"` i treścią zadania
-w formacie z jego opisu. Zadania, które ruszają te same pliki (np. `styles.css`,
+Uruchom `budowniczy-ui` w osobnym terminalu `hc` (`ui-iphone-<nazwa>`) w jego worktree, z treścią
+zadania w formacie z jego opisu, jak w sekcji „Kto za co odpowiada” w `CLAUDE.md`. Gdy `hc`
+jest niedostępne (np. sesja w chmurze), wywołaj go przez narzędzie Agent z
+`isolation: "worktree"`. Zadania, które ruszają te same pliki (np. `styles.css`,
 `app.spec.ts`), uruchamiaj po kolei, nie równolegle.
 
 ## 3. Bramka
@@ -60,7 +62,10 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 3. Subskrybuj aktywność PR. Czerwone CI: odtwórz lokalnie, popraw przez budowniczego,
    **max 2 próby**, potem do Dariusza.
 
-## 6. Merge i aktualizacja - samodzielnie tylko gdy WSZYSTKO naraz:
+## 6. Merge i aktualizacja - tylko po zgodzie Dariusza
+
+Nigdy nie scalaj PR ani nie aktualizuj dodatku sam. Gdy spełnione jest WSZYSTKO naraz,
+napisz Dariuszowi, że PR jest gotowy, i zapytaj wprost: „scalę i zaktualizuję dodatek w HA, OK?”:
 
 - bramka PASS dla ostatniego commita (plik bramki istnieje - hook to sprawdza),
 - recenzja `BLOKUJĄCE: 0`,
@@ -68,9 +73,10 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 - brak zmian wymagających zgody: schemat bazy, nowe zależności, nowe płatne wywołania AI,
   `.github/`, opcje dodatku, nowy układ bez akceptacji.
 
-Wtedy: merge PR → czekaj na zielony job `docker` → `ha_manage_app` (check_updates, update
-`f6f83020_przepisy`) → log dodatku → `/api/health`. Dowolny warunek niespełniony:
-zostaw PR otwarty i napisz Dariuszowi, czego brakuje.
+Po zgodzie Dariusza: merge PR → czekaj na zielony job `docker` → `ha_manage_app`
+(check_updates, update `f6f83020_przepisy`) → log dodatku → `/api/health`. Gdy Dariusz
+zgodzi się tylko na scalenie, aktualizację dodatku zostaw na później. Dowolny warunek
+niespełniony: zostaw PR otwarty i napisz Dariuszowi, czego brakuje.
 
 ## 7. Po aktualizacji
 

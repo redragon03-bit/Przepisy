@@ -34,6 +34,9 @@ Uruchom skill `sprawdz-przed-pushem`. Jeśli zmieniłeś `backend/app/schemas.py
 
 ## 4. Po scaleniu do main
 
+Scalasz PR i aktualizujesz dodatek tylko po zgodzie Dariusza. Zapytaj wprost:
+„scalę i zaktualizuję dodatek w HA, OK?”. Zielone CI i zielona bramka to warunek, nie zgoda.
+
 1. Job `docker` buduje obraz `ghcr.io/redragon03-bit/przepisy:<wersja>` (amd64 + arm64).
    Zwykle kilka minut, limit 30 minut. **Dopóki job nie skończy się na zielono, dodatek
    się nie zaktualizuje** (HA pobiera obraz o tym numerze). Gdy job wisi - anuluj i uruchom ponownie.

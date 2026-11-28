@@ -105,6 +105,7 @@ i `tools` pomiń.
 | sprawdzenie przed PR lub scaleniem (wszystkie kontrole z CI, regresje) | `.claude/agents/straznik-weryfikacji.md` | uruchamia kontrole, niczego nie poprawia |
 | odtworzenie błędu na iPhonie, sprawdzenie poprawki UI | `.claude/agents/tester-iphone.md` | zrzuty i opis |
 | „coś nie działa między aplikacją a HA” | `.claude/agents/diagnosta-ha.md` | tylko odczyt |
+| przegląd bezpieczeństwa (logowanie, hasła, tokeny, hooki, uprawnienia) | `.claude/agents/audytor-bezpieczenstwa.md` | tylko odczyt, raport do pliku |
 
 Roli `budowniczy-ui.md` nie używaj samodzielnie: zakłada izolowane worktree uruchamiane przez
 skill Claude. Zmiany UI rób według sekcji „Poprawki interfejsu na iPhonie” powyżej.

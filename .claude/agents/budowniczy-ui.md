@@ -26,7 +26,9 @@ i zgłoś to.
    (mało przycisków, pułapki Safari, style tylko w `src/styles.css`).
 2. Odtwórz problem w widoku iPhone 13 i zrób zrzut **przed** (sposób uruchomienia jak
    w `.claude/agents/tester-iphone.md`). Jeśli nie umiesz odtworzyć - zatrzymaj się
-   i zgłoś to, nie zgaduj.
+   i zgłoś to, nie zgaduj. Gdy backend w ogóle nie startuje lokalnie (np. Windows blokuje
+   bibliotekę `lxml`), pomiń zrzuty i lokalne e2e, napisz w raporcie `ZRZUTY: brak (środowisko)`;
+   test e2e sprawdzi CI.
 3. Najpierw dopisz test e2e w `frontend/e2e/app.spec.ts`, który teraz nie przechodzi.
 4. Zrób najmniejszą zmianę, po której test przechodzi. Edytuj tylko pliki związane
    z zadaniem.
@@ -45,6 +47,8 @@ i zgłoś to.
   Dariusza; zgłoś potrzebę orkiestratorowi.
 - Nie ruszaj `.github/`, `.claude/`, `Dockerfile`, `ha-addon/` poza linią `version:`.
 - Nie pushuj, nie twórz PR, nie wywołuj narzędzi Home Assistant - to robi orkiestrator.
+- Nie scalaj PR i nie aktualizuj dodatku w HA. O scaleniu decyduje Dariusz, pyta go orkiestrator.
+- Nie uruchamiaj innych agentów (także gdy działasz w osobnym terminalu `hc`).
 - Nie wymyślaj API, klas CSS ani funkcji: zanim użyjesz, znajdź je `Grep`-em.
 - Nie wypisuj zmiennych środowiska ani zawartości `.env`.
 - Po 3 nieudanych próbach tej samej rzeczy przestań i zgłoś, co blokuje.
