@@ -13,7 +13,12 @@ albo przy zmianach bezpieczeństwa i hooków (`.claude/hooks/`, `.claude/setting
 logowanie, hasła, tokeny, uprawnienia). Przy drobnych zmianach wystarczy `agy`, a w
 podsumowaniu napisz, że Copilot nie był potrzebny.
 
-1. **Przegląd w Antigravity (`agy`, Gemini).** Uruchom go w nowym terminalu w tle:
+1. **Przegląd w Antigravity (`agy`, Gemini).** Model: przy drobnych zmianach domyślny
+   (Gemini 4 Hydrogen High, bez `--model`). Tylko przy trudnych zmianach, czyli tych, przy
+   których uruchamiasz też Copilota (ponad ok. 100 linii, bezpieczeństwo, hooki, logowanie,
+   hasła, tokeny, uprawnienia), dodaj `--model gemini-4-hydrogen-xhigh` przed `-i`. Gdy w
+   `agy models` pojawi się mocniejszy model (np. Neon), zapytaj Darka, czy go używać.
+   Uruchom go w nowym terminalu w tle:
    ```sh
    hc run --bg --name review-agy --cwd C:/projekty/Przepisy agy -i "Przejrzyj wynik polecen 'git diff main...HEAD' oraz 'git diff' (niezatwierdzone zmiany). Szukaj: błędów logiki, problemów bezpieczeństwa (XSS, wstrzyknięcia, sekrety albo dane domu w publicznym repo) i problemów UI na iPhonie 13 w Safari/PWA (safe-area, czcionka pól poniżej 16 px, przewijanie, gesty, input type=date). Tylko odczyt: nie zmieniaj plików, nie commituj, nie uruchamiaj innych agentów. Raport zapisz do C:/Users/dariu/AppData/Local/Temp/przepisy-review/agy.md: każda uwaga z plikiem:linią, wagą (błąd/ryzyko/drobiazg) i uzasadnieniem."
    ```
