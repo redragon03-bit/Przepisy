@@ -144,6 +144,12 @@ LATKA_PLIK = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): 
 # Bez pytania przechodzą tylko narzędzia do odczytu; każde inne (wywołanie usługi,
 # zmiana konfiguracji, sterowanie urządzeniami, restart, usuwanie) wymaga zgody Dariusza.
 HA_NARZEDZIE = re.compile(r"(__|-)ha_\w+$", re.IGNORECASE)
+# Serwer HA rozpoznajemy też po nazwie serwera, bo nie każdy nazywa narzędzia ha_*
+# (np. wbudowany serwer MCP Home Assistant ma HassTurnOn, HassTurnOff...).
+# Claude Code: mcp__<serwer>__<narzędzie>, Copilot: <serwer>-<narzędzie>.
+HA_SERWER = re.compile(r"^(mcp__)?[\w-]*?(home[_-]?assistant|(?<![a-z])hass(?![a-z]))[\w-]*?(__|-)", re.IGNORECASE)
+# Narzędzia do odczytu wbudowanego serwera MCP Home Assistant
+HA_ODCZYT_WBUDOWANY = re.compile(r"(__|-)(GetLiveContext|GetDateTime)$", re.IGNORECASE)
 # Zamknięta lista odczytu: nowe narzędzie serwera ha-mcp najpierw zapyta, dopóki go tu nie
 # dopiszemy. Obraz z kamery celowo poza listą (dane domu).
 HA_ODCZYT = re.compile(
@@ -281,7 +287,9 @@ def sprawdz(dane):
             return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza ({powod})."
         return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza, brak zielonej bramki: {powod}."
 
-    if HA_NARZEDZIE.search(narzedzie) and not HA_ODCZYT.search(narzedzie):
+    jest_ha = HA_NARZEDZIE.search(narzedzie) or HA_SERWER.search(narzedzie)
+    odczyt = HA_ODCZYT.search(narzedzie) or HA_ODCZYT_WBUDOWANY.search(narzedzie)
+    if jest_ha and not odczyt:
         return "ask", "Ta zmiana w Home Assistant wymaga zgody Dariusza."
 
     return None
