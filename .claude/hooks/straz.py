@@ -144,6 +144,22 @@ LATKA_PLIK = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): 
 # Bez pytania przechodzą tylko narzędzia do odczytu; każde inne (wywołanie usługi,
 # zmiana konfiguracji, sterowanie urządzeniami, restart, usuwanie) wymaga zgody Dariusza.
 HA_NARZEDZIE = re.compile(r"(__|-)ha_\w+$", re.IGNORECASE)
+# Serwer HA rozpoznajemy też po nazwie serwera, bo nie każdy nazywa narzędzia ha_*
+# (np. wbudowany serwer MCP Home Assistant ma HassTurnOn, HassTurnOff...).
+# Claude Code: mcp__<serwer>__<narzędzie>, Copilot: <serwer>-<narzędzie>.
+_HA_NAZWA = r"(home[_-]?assistant|(?<![a-z])hass(?![a-z]))"
+HA_SERWER = re.compile(
+    # Claude Code: tylko człon serwera, bez przechodzenia przez __ do nazwy narzędzia
+    r"^mcp__((?!__)[\w-])*?" + _HA_NAZWA + r"((?!__)[\w-])*?__"
+    # Copilot: serwer-narzędzie (granicy nie da się ustalić jednoznacznie, pytamy szerzej)
+    r"|^(?!mcp__)[\w-]*?" + _HA_NAZWA + r"[\w-]*?-",
+    re.IGNORECASE,
+)
+# Intencje wbudowanego serwera MCP Home Assistant (HassTurnOn, HassLightSet...) niezależnie
+# od nazwy serwera; wielkość liter ma znaczenie
+HA_INTENCJA = re.compile(r"(__|-)Hass[A-Z]\w*$")
+# Narzędzia do odczytu wbudowanego serwera MCP Home Assistant (dokładna nazwa)
+HA_ODCZYT_WBUDOWANY = re.compile(r"(__|-)(GetLiveContext|GetDateTime)$")
 # Zamknięta lista odczytu: nowe narzędzie serwera ha-mcp najpierw zapyta, dopóki go tu nie
 # dopiszemy. Obraz z kamery celowo poza listą (dane domu).
 HA_ODCZYT = re.compile(
@@ -281,7 +297,11 @@ def sprawdz(dane):
             return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza ({powod})."
         return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza, brak zielonej bramki: {powod}."
 
-    if HA_NARZEDZIE.search(narzedzie) and not HA_ODCZYT.search(narzedzie):
+    serwer_ha = HA_SERWER.search(narzedzie)
+    jest_ha = HA_NARZEDZIE.search(narzedzie) or serwer_ha or HA_INTENCJA.search(narzedzie)
+    # Odczyt wbudowanego serwera liczy się tylko na serwerze HA, nie dla narzędzi ha_*
+    odczyt = HA_ODCZYT.search(narzedzie) or (serwer_ha and HA_ODCZYT_WBUDOWANY.search(narzedzie))
+    if jest_ha and not odczyt:
         return "ask", "Ta zmiana w Home Assistant wymaga zgody Dariusza."
 
     return None
