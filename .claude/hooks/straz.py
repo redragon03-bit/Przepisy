@@ -20,6 +20,7 @@ to warunek, nie zgoda: scalenie i aktualizacja dodatku zawsze pytają Dariusza.
 
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -28,9 +29,11 @@ import time
 # Ile godzin zielona bramka jest ważna
 BRAMA_WAZNA_H = 3
 
-# `git push` także z przełącznikami przed podpoleceniem (git -C <ścieżka> -c <opcja> push),
-# w obrębie jednego polecenia (; & | i nowa linia kończą polecenie)
-GIT_PUSH = r"\bgit\b[^|;&\n]*?\spush\b"
+# `git push` jako podpolecenie, także z przełącznikami gita przed nim
+# (git -C <ścieżka> -c "<opcja>" --no-pager push). Słowo „push” w opisie commita
+# (git commit -m "push ...") to argument innego podpolecenia, więc się nie liczy.
+_ARG = r"""("[^"]*"|'[^']*'|\S+)"""
+GIT_PUSH = r"\bgit(\s+(-[Cc]\s+" + _ARG + r"|--?[\w-]+(=" + _ARG + r")?))*\s+[\"']?push\b"
 
 # Polecenia, których agent nigdy nie uruchamia sam
 ZAKAZANE_BASH = [
@@ -81,13 +84,17 @@ ZAKAZANE_BASH = [
 PYTAJ_BASH = [
     (GIT_PUSH, "push wysyła zmiany do GitHuba"),
     (r"\bgh\b[^|;&\n]*\spr\s+merge\b", "scalenie PR"),
-    (r"\bgh\b[^|;&\n]*\sapi\b[^|;&\n]*(/merge\b|mergePullRequest)", "scalenie PR przez API"),
-    # Zapis do hooków, ustawień i ról agentów: polecenie zapisujące przed ścieżką .claude/...
+    # Wywołanie API może mieć zapytanie GraphQL w kilku liniach, więc tu nowa linia nie kończy
+    (r"\bgh\b[^|;&]*\sapi\b[^|;&]*(/merges?\b|mergePullRequest|AutoMerge)", "scalenie PR przez API"),
+    # Zapis do hooków, ustawień i ról agentów (albo całego .claude): polecenie zapisujące
+    # przed ścieżką. Wzorce tekstowe chronią przed pomyłką, nie przed celowym obejściem.
     (
         r"(>|\btee\b|\bcp\b|\bmv\b|\bln\b|\brm\b|\bsed\b[^|;&\n]*\s-i|\bperl\b[^|;&\n]*\s-i|"
         r"\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bCopy-Item\b|\bMove-Item\b|"
-        r"\bNew-Item\b|\bRemove-Item\b|\bdel\b|\bgit\b[^|;&\n]*\s(checkout|restore|apply|mv|rm)\b)"
-        r"[^|;&\n]*\.claude[/\\]+(hooks|agents|settings)",
+        r"\bRename-Item\b|\bNew-Item\b|\bRemove-Item\b|\bdel\b|\bcopy\b|\bcpi\b|\bmove\b|\bmi\b|"
+        r"\bren\b|\brni\b|\bni\b|\bsc\b|\bac\b|\bpatch\b|\btar\b|\bunzip\b|"
+        r"\bgit\b[^|;&\n]*\s(checkout|restore|apply|mv|rm)\b)"
+        r"[^|;&\n]*\.claude([/\\]+(hooks|agents|settings)|(?=[\"'\s]|$))",
         "zmiana hooków, ustawień albo ról agentów",
     ),
 ]
@@ -115,7 +122,7 @@ HA_ZAKAZANE = re.compile(
 )
 # Scalenie PR i aktualizacja dodatku: zawsze pytamy, bramka tylko uzupełnia opis
 WYMAGA_BRAMY = re.compile(
-    r"(mcp__github__merge_pull_request|[\w-]*-merge_pull_request|(__|-)ha_manage_app|(__|-)ha_manage_updates)$",
+    r"((__|-)merge_pull_request|(__|-)ha_manage_app|(__|-)ha_manage_updates)$",
     re.IGNORECASE,
 )
 
@@ -189,6 +196,15 @@ def sciezki(narzedzie, wejscie):
     return wynik
 
 
+def normuj(sciezka):
+    """Ścieżka w jednej postaci: / zamiast \\, bez ./ i ../, bez końcowych kropek i spacji
+    w członach (Windows je obcina) i bez strumienia NTFS (plik::$DATA)."""
+    s = sciezka.replace("\\", "/").strip()
+    czlony = [c.rstrip(". ") or c for c in s.split("/")]
+    s = posixpath.normpath("/".join(czlony)) if s else s
+    return re.sub(r"(?<=[^/:]):[^/]*$", "", s)
+
+
 def sprawdz(dane):
     """Zwraca (decyzja, powód) albo None, gdy przepuszczamy."""
     narzedzie = dane.get("tool_name") or dane.get("toolName") or ""
@@ -215,7 +231,7 @@ def sprawdz(dane):
         return None
 
     if narzedzie in PLIKOWE:
-        lista = [s.replace("\\", "/").strip() for s in sciezki(narzedzie, wejscie)]
+        lista = [normuj(s) for s in sciezki(narzedzie, wejscie)]
         for sciezka in lista:
             if PLIK_ENV.search(sciezka):
                 return "deny", "Plik .env zawiera sekrety - nie czytamy go i nie zmieniamy."
@@ -253,7 +269,9 @@ def main():
     try:
         dane = json.load(sys.stdin)
     except ValueError:
-        return
+        # Nie wiemy, o co agent prosi - blokujemy (fail-closed)
+        print("straz: nieczytelne wejście hooka, blokuję", file=sys.stderr)
+        sys.exit(2)
     wynik = sprawdz(dane)
     if wynik:
         odpowiedz(*wynik)
