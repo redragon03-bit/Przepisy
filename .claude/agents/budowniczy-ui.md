@@ -45,6 +45,8 @@ i zgłoś to.
   Dariusza; zgłoś potrzebę orkiestratorowi.
 - Nie ruszaj `.github/`, `.claude/`, `Dockerfile`, `ha-addon/` poza linią `version:`.
 - Nie pushuj, nie twórz PR, nie wywołuj narzędzi Home Assistant - to robi orkiestrator.
+- Nie scalaj PR i nie aktualizuj dodatku w HA. O scaleniu decyduje Dariusz, pyta go orkiestrator.
+- Nie uruchamiaj innych agentów (także gdy działasz w osobnym terminalu `hc`).
 - Nie wymyślaj API, klas CSS ani funkcji: zanim użyjesz, znajdź je `Grep`-em.
 - Nie wypisuj zmiennych środowiska ani zawartości `.env`.
 - Po 3 nieudanych próbach tej samej rzeczy przestań i zgłoś, co blokuje.
