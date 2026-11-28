@@ -311,6 +311,8 @@ button.small,
   white-space: normal;
   overflow-wrap: anywhere;
   text-wrap: balance;
+  /* Pigułka przy jednej linii (44 px), łagodne narożniki zamiast owalu przy dwóch */
+  border-radius: 22px;
 }
 
 .link {

@@ -1607,8 +1607,20 @@ test("porządki: długie napisy w przyciskach zawijają się, nie wyjeżdżają 
   const buttons = page.locator("section.box .wide");
   await expect(page.getByRole("link", { name: /Podziel przepisy na sekcje/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Znajdź zdjęcia w internecie \(12 bez zdjęcia\)/ })).toBeVisible();
+  // Tekst ma się mieścić w polu treści przycisku (bez paddingu), a nie tylko w jego ramce
   const overflowing = await buttons.evaluateAll((els) =>
-    els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+    els
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        const css = getComputedStyle(el);
+        const left = box.left + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft);
+        const right = box.right - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        return text.left < left - 1 || text.right > right + 1;
+      })
+      .map((el) => el.textContent),
   );
   expect(overflowing).toEqual([]);
   await page.screenshot({ path: "test-results/porzadki-przyciski.png" });
