@@ -11,7 +11,7 @@ Claude Code wczytuje je automatycznie, gdy pracuje w tym repozytorium.
 | `diagnoza-ha` | coś nie działa między aplikacją a Home Assistant / Tailscale |
 | `poprawka-ui-iphone` | błąd lub nowy element ekranu na iPhonie |
 | `analiza-aplikacji` | analiza luk i plan zmian z priorytetami P1-P3 |
-| `zespol-ui` | orkiestrator: poprawki UI przez zespół agentów, od zgłoszenia do aktualizacji w HA |
+| `zespol-ui` | orkiestrator: poprawki UI przez zespół agentów, od zgłoszenia do PR; scalenie i aktualizacja w HA po zgodzie Darka |
 
 ## Agenci (osobne „okna” do zadań pobocznych)
 
@@ -22,12 +22,15 @@ Claude Code wczytuje je automatycznie, gdy pracuje w tym repozytorium.
 | `diagnosta-ha` | tylko czyta logi i stan HA, zwraca diagnozę |
 | `budowniczy-ui` | robi jedno zadanie UI w osobnym worktree: test e2e, zmiana, zrzuty, commit |
 | `straznik-weryfikacji` | bramka: wszystkie kontrole z CI + analiza diffu, PASS/FAIL, niczego nie poprawia |
+| `audytor-bezpieczenstwa` | tylko czyta: sekrety i dane domu, logowanie, tokeny, wstrzyknięcia, hooki i uprawnienia; raport do pliku |
+
+Kto kiedy działa i które role idą przez `hc` w osobnym terminalu: `CLAUDE.md`, sekcja „Kto za co odpowiada”.
 
 ## Hooki (`.claude/settings.json`)
 
 | Hook | Co robi |
 |---|---|
-| `hooks/straz.py` (przed narzędziem) | blokuje `rm -r`, force push, push na main, `reset --hard`, kasowanie danych w bazie, `.env`; zmiany w HA wymagają zgody; merge i aktualizacja dodatku tylko przy zielonej bramce (`.git/brama.json`, ważna 3 h) |
+| `hooks/straz.py` (przed narzędziem) | blokuje `rm -r`, force push, push na main, `reset --hard`, kasowanie danych w bazie, `.env`; zmiany w HA wymagają zgody; merge i aktualizacja dodatku tylko przy zielonej bramce (`.git/brama.json`, ważna 3 h); niezależnie od bramki scalasz i aktualizujesz tylko po zgodzie Darka |
 | `hooks/po_edycji.py` (po edycji) | po zmianie pliku `.py` w backendzie od razu uruchamia ruff |
 
 Testy strażnika: `python3 -m pytest -q .claude/hooks`.

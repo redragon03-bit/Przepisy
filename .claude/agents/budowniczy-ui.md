@@ -26,7 +26,9 @@ i zgłoś to.
    (mało przycisków, pułapki Safari, style tylko w `src/styles.css`).
 2. Odtwórz problem w widoku iPhone 13 i zrób zrzut **przed** (sposób uruchomienia jak
    w `.claude/agents/tester-iphone.md`). Jeśli nie umiesz odtworzyć - zatrzymaj się
-   i zgłoś to, nie zgaduj.
+   i zgłoś to, nie zgaduj. Gdy backend w ogóle nie startuje lokalnie (np. Windows blokuje
+   bibliotekę `lxml`), pomiń zrzuty i lokalne e2e, napisz w raporcie `ZRZUTY: brak (środowisko)`;
+   test e2e sprawdzi CI.
 3. Najpierw dopisz test e2e w `frontend/e2e/app.spec.ts`, który teraz nie przechodzi.
 4. Zrób najmniejszą zmianę, po której test przechodzi. Edytuj tylko pliki związane
    z zadaniem.

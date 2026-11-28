@@ -76,7 +76,7 @@ przez `hc` jak w „Praca zespołowa”.
 
 | Sytuacja | Kto | Jak |
 | --- | --- | --- |
-| zgłoszenie UI na iPhonie (zmiana kodu, test e2e, zrzuty) | `budowniczy-ui` (`ui-iphone`) | `hc`, osobny worktree; przebieg ze skilla `zespol-ui` |
+| zgłoszenie UI na iPhonie (zmiana kodu, test e2e, zrzuty) | `budowniczy-ui` (`ui-iphone-<nazwa>`) | `hc`, osobny worktree; przebieg ze skilla `zespol-ui` |
 | odtworzenie błędu, sprawdzenie poprawki UI | `tester-iphone` (`tester`) | `hc` |
 | zmiana logowania, haseł, tokenów, hooków, `.claude/` albo uprawnień | `audytor-bezpieczenstwa` (`audytor`) | `hc`, raport `przepisy-review/audyt.md` |
 | szybki przegląd diffu przed pushem | `recenzent-zmian` | subagent |
@@ -94,16 +94,22 @@ hc run --bg --name audytor --cwd C:/projekty/Przepisy claude --agent audytor-bez
 - Tryb uprawnień: rola dziedziczy domyślny tryb Darka (teraz auto). Nie podawaj
   `--dangerously-skip-permissions` ani `--permission-mode bypassPermissions`. Hook strażnika i lista
   `tools:` z pliku roli działają także w terminalu `hc`.
-- `ui-iphone`: najpierw worktree poza repo (`git worktree add ../Przepisy-wt/<nazwa> -b feature/<nazwa> origin/main`),
-  potem `--cwd` na ten katalog i `--agent budowniczy-ui`. Zadanie podaj w formacie z pliku roli. Worktree usuń po scaleniu, bez `--force`.
-- W treści zadania nie używaj backticków. Po starcie `hc read <nazwa>`, jak przy recenzentach
+- `ui-iphone-<nazwa>` (osobna nazwa dla każdego zadania, żeby równoległe terminale nie kolidowały):
+  najpierw `git fetch origin main` i worktree poza repo
+  (`git worktree add ../Przepisy-wt/<nazwa> -b feature/<nazwa> origin/main`), potem `--cwd` na ten katalog i `--agent budowniczy-ui`. Zadanie podaj w formacie z pliku roli. Worktree usuń po scaleniu, bez `--force`.
+- Przed startem `mkdir -p` folderu raportów i usuń stary raport tej roli. W treści zadania nie używaj
+  backticków ani znaku dolara (w podwójnych cudzysłowach bash wykona `$(...)` i rozwinie zmienne). Po starcie `hc read <nazwa>`, jak przy recenzentach
   (okno zaufania folderu, czy zadanie dotarło). Czekasz przez `hc wait`, wynik czytasz z raportu
   albo `hc read <nazwa>`. Po pracy `hc kill <nazwa>; hc rm <nazwa>`.
 - Prośby roli o zgodę (status `blocked`): sam zatwierdzasz jednorazowo polecenia do odczytu
-  (git do odczytu, `grep`) i kontrole z „Kontrole przed pushem” w GEMINI.md. Push, `gh`, narzędzia
+  (git do odczytu, `grep`) i kontrole z „Kontrole przed pushem” w GEMINI.md. `npm ci` i `pip install -r`
+  tylko wtedy, gdy `git diff origin/main -- frontend/package*.json backend/requirements*.txt` jest pusty;
+  `export_types` tylko z przekierowaniem do `../frontend/src/api-types.ts`. Push, `gh`, narzędzia
   HA, instalacja nowych pakietów, zapis poza worktree lub folderem raportów i wszystko inne: pytasz Darka.
 - Role nie scalają PR, nie aktualizują dodatku i nie uruchamiają innych agentów. Ich uwagi oceniasz
   krytycznie, tak jak raporty `agy` i Copilota.
 - Na tym laptopie backend nie startuje (Kontrola inteligentnych aplikacji blokuje bibliotekę `lxml`),
-  więc zrzuty i e2e testera oraz budowniczego polegają na CI (artefakt `e2e-test-results`). Napisz to
+  więc zrzuty i e2e testera oraz budowniczego polegają na CI (artefakt `e2e-test-results`). Budowniczy
+  pisze wtedy test i poprawkę bez zrzutu przed, strażnik oznacza pytest i e2e jako „NIE URUCHOMIONO
+  (środowisko)” i nie daje PASS. O gotowości PR decyduje zielone CI, a o scaleniu Darek. Napisz to
   Darkowi wprost, nie udawaj lokalnego testu.

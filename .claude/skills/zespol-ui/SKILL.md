@@ -34,7 +34,7 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
 
 ## 2. Budowa (równolegle, gdy zadania dotyczą różnych plików)
 
-Uruchom `budowniczy-ui` w osobnym terminalu `hc` (`ui-iphone`) w jego worktree, z treścią
+Uruchom `budowniczy-ui` w osobnym terminalu `hc` (`ui-iphone-<nazwa>`) w jego worktree, z treścią
 zadania w formacie z jego opisu, jak w sekcji „Kto za co odpowiada” w `CLAUDE.md`. Gdy `hc`
 jest niedostępne (np. sesja w chmurze), wywołaj go przez narzędzie Agent z
 `isolation: "worktree"`. Zadania, które ruszają te same pliki (np. `styles.css`,
@@ -65,7 +65,7 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 ## 6. Merge i aktualizacja - tylko po zgodzie Dariusza
 
 Nigdy nie scalaj PR ani nie aktualizuj dodatku sam. Gdy spełnione jest WSZYSTKO naraz,
-napisz Dariuszowi, że PR jest gotowy do scalenia, i zapytaj o zgodę:
+napisz Dariuszowi, że PR jest gotowy, i zapytaj wprost: „scalę i zaktualizuję dodatek w HA, OK?”:
 
 - bramka PASS dla ostatniego commita (plik bramki istnieje - hook to sprawdza),
 - recenzja `BLOKUJĄCE: 0`,
@@ -74,8 +74,8 @@ napisz Dariuszowi, że PR jest gotowy do scalenia, i zapytaj o zgodę:
   `.github/`, opcje dodatku, nowy układ bez akceptacji.
 
 Po zgodzie Dariusza: merge PR → czekaj na zielony job `docker` → `ha_manage_app`
-(check_updates, update `f6f83020_przepisy`) → log dodatku → `/api/health`. Zgoda na
-scalenie obejmuje aktualizację dodatku, chyba że Dariusz napisze inaczej. Dowolny warunek
+(check_updates, update `f6f83020_przepisy`) → log dodatku → `/api/health`. Gdy Dariusz
+zgodzi się tylko na scalenie, aktualizację dodatku zostaw na później. Dowolny warunek
 niespełniony: zostaw PR otwarty i napisz Dariuszowi, czego brakuje.
 
 ## 7. Po aktualizacji
