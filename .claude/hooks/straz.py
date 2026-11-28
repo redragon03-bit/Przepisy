@@ -94,8 +94,15 @@ PYTAJ_BASH = [
         r"\bRename-Item\b|\bNew-Item\b|\bRemove-Item\b|\bdel\b|\bcopy\b|\bcpi\b|\bmove\b|\bmi\b|"
         r"\bren\b|\brni\b|\bni\b|\bsc\b|\bac\b|\bpatch\b|\btar\b|\bunzip\b|"
         r"\bgit\b[^|;&\n]*\s(checkout|restore|apply|mv|rm)\b)"
-        r"[^|;&\n]*\.claude([/\\]+(hooks|agents|settings)|(?=[\"'\s]|$))",
-        "zmiana hooków, ustawień albo ról agentów",
+        r"[^|;&\n]*(\.claude([/\\]+(hooks|agents|skills|settings)|(?=[\"'\s]|$))"
+        r"|\b(CLAUDE|GEMINI)\.md\b|\.git[/\\]+(config|hooks)\b)",
+        "zmiana zasad agentów (hooki, ustawienia, role, skille, CLAUDE.md, GEMINI.md, konfiguracja gita)",
+    ),
+    # git config zapisuje .git/config (np. alias albo core.hooksPath); odczyt przepuszczamy
+    (
+        r"\bgit(\s+(-[Cc]\s+" + _ARG + r"|--?[\w-]+(=" + _ARG + r")?))*\s+config\b"
+        r"(?!\s+(--get\b|--get-all\b|--get-regexp\b|--list\b|-l\b|get\b|list\b))",
+        "git config zmienia konfigurację repozytorium",
     ),
 ]
 
@@ -109,15 +116,22 @@ PLIKOWE = {"Read", "Edit", "Write", "view", "edit", "create", "apply_patch", "rg
 ZAPISUJACE = {"Edit", "Write", "edit", "create", "apply_patch"}
 # .env, także jako maska wyszukiwania (.env*, *.env), ale nie .env.example
 PLIK_ENV = re.compile(r"(^|/)[*?]*\.env[*?]*$")
-# Hooki, ustawienia i role agentów: zmiana tylko po zgodzie Dariusza. Także w worktree,
-# bo agent pracujący w worktree uruchamia hook z własnej kopii repo.
-PLIK_CHRONIONY = re.compile(r"(^|/)\.claude/+(hooks/|agents/|settings[^/]*\.json$)", re.IGNORECASE)
+# Zasady agentów: hooki, ustawienia, role, skille, CLAUDE.md, GEMINI.md oraz konfiguracja
+# i hooki gita (alias albo core.hooksPath mogą obejść strażnika). Zmiana tylko po zgodzie
+# Dariusza. Także w worktree, bo agent w worktree uruchamia hook z własnej kopii repo.
+PLIK_CHRONIONY = re.compile(
+    r"(^|/)(\.claude/+(hooks/|agents/|skills/|settings[^/]*\.json$)|CLAUDE\.md$|GEMINI\.md$"
+    r"|\.git/+(config$|hooks/|worktrees/[^/]+/config$))",
+    re.IGNORECASE,
+)
 LATKA_PLIK = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): *(.+?)\s*$", re.M)
 
-# Narzędzia Home Assistant, które zawsze wymagają zgody Dariusza
-# (Claude Code: mcp__serwer__narzedzie, Copilot: serwer-narzedzie)
-HA_ZAKAZANE = re.compile(
-    r"(__|-)ha_(restart|reload_core|remove_\w+|config_remove_\w+|config_delete_\w+|manage_backup)$",
+# Narzędzia Home Assistant (Claude Code: mcp__serwer__ha_x, Copilot: serwer-ha_x).
+# Bez pytania przechodzą tylko narzędzia do odczytu; każde inne (wywołanie usługi,
+# zmiana konfiguracji, sterowanie urządzeniami, restart, usuwanie) wymaga zgody Dariusza.
+HA_NARZEDZIE = re.compile(r"(__|-)ha_\w+$", re.IGNORECASE)
+HA_ODCZYT = re.compile(
+    r"(__|-)ha_(get_\w+|search|list_\w+|config_get_\w+|config_list_\w+|eval_template)$",
     re.IGNORECASE,
 )
 # Scalenie PR i aktualizacja dodatku: zawsze pytamy, bramka tylko uzupełnia opis
@@ -241,14 +255,14 @@ def sprawdz(dane):
                     return "ask", "Zmiana hooków, ustawień albo ról agentów wymaga zgody Dariusza."
         return None
 
-    if HA_ZAKAZANE.search(narzedzie):
-        return "ask", "Ta zmiana w Home Assistant wymaga zgody Dariusza."
-
     if WYMAGA_BRAMY.search(narzedzie):
         ok, powod = brama_zielona()
         if ok:
             return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza ({powod})."
         return "ask", f"Scalenie/aktualizacja wymaga zgody Dariusza, brak zielonej bramki: {powod}."
+
+    if HA_NARZEDZIE.search(narzedzie) and not HA_ODCZYT.search(narzedzie):
+        return "ask", "Ta zmiana w Home Assistant wymaga zgody Dariusza."
 
     return None
 

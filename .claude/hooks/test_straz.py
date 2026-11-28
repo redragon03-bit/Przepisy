@@ -250,8 +250,8 @@ def test_chronione_pliki_agentow():
     assert narzedzie("create", {"path": ".claude/hooks/nowy.py", "file_text": ""}) == "ask"
     latka = "*** Begin Patch\n*** Update File: .claude/hooks/straz.py\n@@\n-a\n+b\n*** End Patch\n"
     assert narzedzie("apply_patch", latka) == "ask"
-    # skille i inne pliki .claude zmieniamy normalnie
-    assert narzedzie("Edit", {"file_path": ".claude/skills/zespol-ui/SKILL.md"}) is None
+    # skille też są zasadami agentów; zwykłe pliki zmieniamy normalnie
+    assert narzedzie("Edit", {"file_path": ".claude/skills/zespol-ui/SKILL.md"}) == "ask"
     assert narzedzie("Edit", {"file_path": "frontend/src/styles.css"}) is None
 
 
@@ -333,3 +333,63 @@ def test_nieczytelne_wejscie_blokuje():
         text=True,
     )
     assert wynik.returncode == 2
+
+
+def test_ha_tylko_odczyt_bez_pytania():
+    for nazwa in [
+        "ha_call_service",
+        "ha_config_set_automation",
+        "ha_set_entity",
+        "ha_bulk_control",
+        "ha_set_todo_item",
+        "ha_reload_core",
+        "ha_manage_hacs",
+        "ha_report_issue",
+    ]:
+        assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__" + nazwa, {}) == "ask", nazwa
+        assert narzedzie("Home_Assistant_Dom-" + nazwa, {}) == "ask", nazwa
+    for nazwa in [
+        "ha_get_logs",
+        "ha_get_state",
+        "ha_search",
+        "ha_list_services",
+        "ha_config_get_calendar_events",
+        "ha_config_list_helpers",
+        "ha_eval_template",
+        "ha_get_skill_guide",
+    ]:
+        assert narzedzie("mcp__claude_ai_Home_Assistant_Dom__" + nazwa, {}) is None, nazwa
+    # narzędzia spoza HA bez zmian
+    assert narzedzie("mcp__claude_ai_Claude_Docs__read", {}) is None
+
+
+def test_chronione_zasady_agentow_i_git():
+    for sciezka in [
+        "C:/projekty/Przepisy/CLAUDE.md",
+        "GEMINI.md",
+        ".claude/skills/wydanie-dodatku/SKILL.md",
+        "C:/projekty/Przepisy/.git/config",
+        ".git/hooks/pre-commit",
+        ".git/worktrees/x/config",
+    ]:
+        assert narzedzie("Edit", {"file_path": sciezka}) == "ask", sciezka
+        assert narzedzie("Read", {"file_path": sciezka}) is None, sciezka
+    assert narzedzie("Edit", {"file_path": "docs/notatki.md"}) is None
+    for cmd in [
+        "echo x >> CLAUDE.md",
+        "cp /tmp/x GEMINI.md",
+        "sed -i s/a/b/ .claude/skills/zespol-ui/SKILL.md",
+        "git config alias.p push",
+        "git -C C:/projekty/Przepisy config core.hooksPath /tmp/h",
+        "cp /tmp/x .git/hooks/pre-commit",
+    ]:
+        assert bash(cmd) and bash(cmd)[0] == "ask", cmd
+    for cmd in [
+        "cat CLAUDE.md",
+        "grep -n Copilot CLAUDE.md",
+        "sed -n 18p CLAUDE.md > /tmp/run.sh",
+        "git config --get user.name",
+        "git config --list",
+        "git diff main -- CLAUDE.md",
+    ]:
+        assert bash(cmd) is None, cmd

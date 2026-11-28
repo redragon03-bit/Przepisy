@@ -30,7 +30,7 @@ Kto kiedy działa i które role idą przez `hc` w osobnym terminalu: `CLAUDE.md`
 
 | Hook | Co robi |
 |---|---|
-| `hooks/straz.py` (przed narzędziem) | blokuje `rm -r`, force push, push na main, `reset --hard`, kasowanie danych w bazie, `.env`; zmiany w HA wymagają zgody; merge i aktualizacja dodatku tylko przy zielonej bramce (`.git/brama.json`, ważna 3 h); niezależnie od bramki scalasz i aktualizujesz tylko po zgodzie Darka |
+| `hooks/straz.py` (przed narzędziem) | blokuje `rm -r`, force push, push na main, `reset --hard`, kasowanie danych w bazie, `.env`. Pyta Darka o: każde narzędzie HA poza odczytem, push, scalenie PR i aktualizację dodatku (zawsze, bramka `.git/brama.json` tylko uzupełnia opis), zapis do zasad agentów (`.claude/hooks`, `agents`, `skills`, `settings*.json`, `CLAUDE.md`, `GEMINI.md`) i konfiguracji gita (`.git/config`, `.git/hooks`, `git config`). Testy uruchamia też CI |
 | `hooks/po_edycji.py` (po edycji) | po zmianie pliku `.py` w backendzie od razu uruchamia ruff |
 
 Testy strażnika: `python3 -m pytest -q .claude/hooks`.
