@@ -45,7 +45,7 @@ Scalasz PR i aktualizujesz dodatek tylko po zgodzie Dariusza. Zapytaj wprost:
    - Bez dostępu do MCP: powiedz Dariuszowi, żeby w HA wszedł w Ustawienia → Dodatki →
      Przepisy → Aktualizuj, **po** zakończeniu budowania obrazu.
 3. Sprawdź log: `ha_get_logs` z `source=supervisor` dla dodatku. Szukaj startu uvicorn
-   i błędów importu. Potem `https://przepisy.tail17212f.ts.net/api/health`.
+   i błędów importu. Potem `<adres-aplikacji>/api/health` (adres w prywatnym repo `home-assistant-bibice`).
 4. Aplikacja na telefonie sama przechodzi na nową wersję (od 0.8.2) - nie trzeba
    prosić o usuwanie ikony z ekranu.
 
