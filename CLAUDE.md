@@ -23,6 +23,12 @@ Na początku sprawdź, gdzie działasz: `command -v hc`.
      Home Assistant, jeśli jest dostępny.
 
   Ścieżki `C:/...`, `hc`, `agy`, `copilot` i raporty w folderze `Temp` dotyczą tylko trybu Herdr.
+- **Praca równoległa.** Darek może zlecać zadania jednocześnie w Herdr i w szybkim trybie.
+  Dlatego: każde zadanie na własnej, nowej gałęzi od świeżego `origin/main`; nie dopisuj nic do
+  cudzej gałęzi ani cudzego PR, chyba że Darek o to poprosi; przed podbiciem wersji sprawdź
+  otwarte PR-y (punkt 2 w „Wydanie nowej wersji dodatku”); gdy otwarty PR zmienia te same
+  pliki, napisz to Darkowi przed pushem. Po scaleniu jednego PR drugi zaktualizuj
+  (`git fetch origin main` i rebase albo merge) i ponownie uruchom kontrole.
 - **Recenzja PR z szybkiego trybu (w Herdr):** gdy Darek prosi o recenzję takiego PR,
   pobierz jego gałąź (`git fetch origin <gałąź>`, osobny worktree albo checkout), zrób punkty 1–4
   z „Praca zespołowa” (diff względem `origin/main`), poprawki pushuj na tę samą gałąź, a linię
