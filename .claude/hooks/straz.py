@@ -33,7 +33,9 @@ BRAMA_WAZNA_H = 3
 # (git -C <ścieżka> -c "<opcja>" --no-pager push). Słowo „push” w opisie commita
 # (git commit -m "push ...") to argument innego podpolecenia, więc się nie liczy.
 _ARG = r"""("[^"]*"|'[^']*'|\S+)"""
-GIT_PUSH = r"\bgit(\s+(-[Cc]\s+" + _ARG + r"|--?[\w-]+(=" + _ARG + r")?))*\s+[\"']?push\b"
+# Początek polecenia git aż do podpolecenia (także git.exe i "git" w cudzysłowie)
+_GIT = r"\bgit(\.exe)?[\"']?(\s+(-[Cc]\s+" + _ARG + r"|--?[\w-]+(=" + _ARG + r")?))*\s+[\"']?"
+GIT_PUSH = _GIT + r"push\b"
 
 # Polecenia, których agent nigdy nie uruchamia sam
 ZAKAZANE_BASH = [
@@ -80,6 +82,13 @@ ZAKAZANE_BASH = [
     ),
 ]
 
+# Ścieżki z zasadami agentów w poleceniu powłoki (odpowiednik PLIK_CHRONIONY niżej)
+_SCIEZKA_ZASAD = (
+    r"\.claude([/\\]+(hooks|agents|skills|commands|settings)|[/\\]*(?=[\"'\s]|$))"
+    r"|\b(CLAUDE|CLAUDE\.local|GEMINI|AGENTS)\.md\b|copilot-instructions\.md\b|\.mcp\.json\b"
+    r"|\.gitconfig\b|\.git[/\\]+(config|hooks|worktrees[/\\]+[^/\\\s]+[/\\]+config)\b"
+)
+
 # Polecenia, które zawsze wymagają zgody Dariusza (Claude Code pyta człowieka)
 PYTAJ_BASH = [
     (GIT_PUSH, "push wysyła zmiany do GitHuba"),
@@ -88,19 +97,20 @@ PYTAJ_BASH = [
     (r"\bgh\b[^|;&]*\sapi\b[^|;&]*(/merges?\b|mergePullRequest|AutoMerge)", "scalenie PR przez API"),
     # Zapis do hooków, ustawień i ról agentów (albo całego .claude): polecenie zapisujące
     # przed ścieżką. Wzorce tekstowe chronią przed pomyłką, nie przed celowym obejściem.
+    # Krótkie aliasy PowerShell i cmd (mi, ni, sc, copy...) to też zwykłe słowa, więc liczą
+    # się tylko jako polecenie: na początku linii albo po ; & | (
     (
-        r"(>|\btee\b|\bcp\b|\bmv\b|\bln\b|\brm\b|\bsed\b[^|;&\n]*\s-i|\bperl\b[^|;&\n]*\s-i|"
+        r"(?m)(>|\btee\b|\bcp\b|\bmv\b|\bln\b|\brm\b|\bsed\b[^|;&\n]*\s-i|\bperl\b[^|;&\n]*\s-i|"
         r"\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bCopy-Item\b|\bMove-Item\b|"
-        r"\bRename-Item\b|\bNew-Item\b|\bRemove-Item\b|\bdel\b|\bcopy\b|\bcpi\b|\bmove\b|\bmi\b|"
-        r"\bren\b|\brni\b|\bni\b|\bsc\b|\bac\b|\bpatch\b|\btar\b|\bunzip\b|"
+        r"\bRename-Item\b|\bNew-Item\b|\bRemove-Item\b|\bpatch\b|\btar\b|\bunzip\b|"
+        r"(^\s*|[;&|(]\s*)(del|copy|cpi|move|mi|ren|rni|ni|sc|ac)\s|"
         r"\bgit\b[^|;&\n]*\s(checkout|restore|apply|mv|rm)\b)"
-        r"[^|;&\n]*(\.claude([/\\]+(hooks|agents|skills|settings)|(?=[\"'\s]|$))"
-        r"|\b(CLAUDE|GEMINI)\.md\b|\.git[/\\]+(config|hooks)\b)",
-        "zmiana zasad agentów (hooki, ustawienia, role, skille, CLAUDE.md, GEMINI.md, konfiguracja gita)",
+        r"[^|;&\n]*(" + _SCIEZKA_ZASAD + r")",
+        "zmiana zasad agentów (hooki, ustawienia, role, skille, instrukcje, konfiguracja gita)",
     ),
     # git config zapisuje .git/config (np. alias albo core.hooksPath); odczyt przepuszczamy
     (
-        r"\bgit(\s+(-[Cc]\s+" + _ARG + r"|--?[\w-]+(=" + _ARG + r")?))*\s+config\b"
+        _GIT + r"config[\"']?(\s+--(local|global|system|worktree|show-origin|show-scope|null|name-only)\b)*+"
         r"(?!\s+(--get\b|--get-all\b|--get-regexp\b|--list\b|-l\b|get\b|list\b))",
         "git config zmienia konfigurację repozytorium",
     ),
@@ -120,18 +130,28 @@ PLIK_ENV = re.compile(r"(^|/)[*?]*\.env[*?]*$")
 # i hooki gita (alias albo core.hooksPath mogą obejść strażnika). Zmiana tylko po zgodzie
 # Dariusza. Także w worktree, bo agent w worktree uruchamia hook z własnej kopii repo.
 PLIK_CHRONIONY = re.compile(
-    r"(^|/)(\.claude/+(hooks/|agents/|skills/|settings[^/]*\.json$)|CLAUDE\.md$|GEMINI\.md$"
-    r"|\.git/+(config$|hooks/|worktrees/[^/]+/config$))",
+    r"(^|/)(\.claude/+(hooks/|agents/|skills/|commands/|settings[^/]*\.json$)"
+    r"|(CLAUDE|CLAUDE\.local|GEMINI|AGENTS)\.md$|\.github/+copilot-instructions\.md$|\.mcp\.json$"
+    r"|\.gitconfig$|\.git$|\.git/+(config(\.worktree)?$|hooks/|worktrees/[^/]+/config(\.worktree)?$))",
     re.IGNORECASE,
 )
+# Krótka nazwa Windows 8.3 (np. CLAUDE~1) może ukryć chroniony katalog - też pytamy
+NAZWA_8_3 = re.compile(r"(^|/)[^/]*~\d")
+CHRONIONY_POWOD = "Zmiana zasad agentów (hooki, ustawienia, role, skille, instrukcje, konfiguracja gita) wymaga zgody Dariusza."
 LATKA_PLIK = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): *(.+?)\s*$", re.M)
 
 # Narzędzia Home Assistant (Claude Code: mcp__serwer__ha_x, Copilot: serwer-ha_x).
 # Bez pytania przechodzą tylko narzędzia do odczytu; każde inne (wywołanie usługi,
 # zmiana konfiguracji, sterowanie urządzeniami, restart, usuwanie) wymaga zgody Dariusza.
 HA_NARZEDZIE = re.compile(r"(__|-)ha_\w+$", re.IGNORECASE)
+# Zamknięta lista odczytu: nowe narzędzie serwera ha-mcp najpierw zapyta, dopóki go tu nie
+# dopiszemy. Obraz z kamery celowo poza listą (dane domu).
 HA_ODCZYT = re.compile(
-    r"(__|-)ha_(get_\w+|search|list_\w+|config_get_\w+|config_list_\w+|eval_template)$",
+    r"(__|-)ha_(get_(skill_guide|logs|state|entity|todo|app|integration|history|system_health"
+    r"|overview|device|zone|operation_status|automation_traces|hacs_info)"
+    r"|search|list_services|list_floors_areas|eval_template"
+    r"|config_get_(calendar_events|automation|category|dashboard|label|scene|script)"
+    r"|config_list_(dashboard_resources|groups|helpers))$",
     re.IGNORECASE,
 )
 # Scalenie PR i aktualizacja dodatku: zawsze pytamy, bramka tylko uzupełnia opis
@@ -251,8 +271,8 @@ def sprawdz(dane):
                 return "deny", "Plik .env zawiera sekrety - nie czytamy go i nie zmieniamy."
         if narzedzie in ZAPISUJACE:
             for sciezka in lista:
-                if PLIK_CHRONIONY.search(sciezka):
-                    return "ask", "Zmiana hooków, ustawień albo ról agentów wymaga zgody Dariusza."
+                if PLIK_CHRONIONY.search(sciezka) or NAZWA_8_3.search(sciezka):
+                    return "ask", CHRONIONY_POWOD
         return None
 
     if WYMAGA_BRAMY.search(narzedzie):
