@@ -1,0 +1,28 @@
+{
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox",
+  "permissions": {
+    "allow": ["write_file(<WORKTREE>)"],
+    "deny": [
+      "read_url(*)", "execute_url(*)", "mcp(*)",
+      "command(regex:(?i).*\\bgit(\\.exe)?\\b.*\\b(push|commit|add|rm|mv|restore|reset|rebase|merge|cherry-pick|revert|apply|am|checkout|switch|branch|tag|stash|config|remote|worktree|clean|fetch|pull|update-index|update-ref|credential|gc|init)\\b.*)",
+      "command(regex:(?i).*\\b(gh|curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(\\.exe)?\\b.*)",
+      "write_file(<WORKTREE>/.claude)",
+      "write_file(<WORKTREE>/.github)",
+      "write_file(<WORKTREE>/.git)",
+      "write_file(<WORKTREE>/CLAUDE.md)",
+      "write_file(<WORKTREE>/GEMINI.md)",
+      "write_file(<WORKTREE>/ha-addon)",
+      "write_file(<WORKTREE>/Dockerfile)",
+      "write_file(<WORKTREE>/docker-compose.yml)",
+      "write_file(<WORKTREE>/backend/app/auth.py)",
+      "write_file(<WORKTREE>/backend/app/routers/auth.py)",
+      "write_file(<WORKTREE>/frontend/src/pages/LoginPage.tsx)",
+      "write_file(<WORKTREE>/backend/requirements.txt)",
+      "write_file(<WORKTREE>/backend/requirements-dev.txt)",
+      "write_file(<WORKTREE>/frontend/package.json)",
+      "write_file(<WORKTREE>/frontend/package-lock.json)",
+      "read_file(C:/projekty/home-assistant-bibice)"
+    ]
+  }
+}
