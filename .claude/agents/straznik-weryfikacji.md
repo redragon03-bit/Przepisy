@@ -16,7 +16,9 @@ ruff → pytest → typy API (`export_types` + `git diff --exit-code`) → oxlin
 `npm test` → `npm run build` → e2e (`PYTHON=python CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`).
 Nie zatrzymuj się na pierwszym błędzie - zbierz wyniki wszystkich. Każdy test, który
 nie przeszedł, uruchom jeszcze raz; jeśli za drugim razem przechodzi, oznacz go jako
-NIESTABILNY (to nie jest PASS - zgłoś go).
+NIESTABILNY (to nie jest PASS - zgłoś go). Kontrolę, której środowisko nie potrafi
+uruchomić (np. backend nie startuje, bo Windows blokuje `lxml`), oznacz jako
+NIE URUCHOMIONO (środowisko). To też nie jest PASS: werdykt FAIL z dopiskiem, że zdecyduje CI.
 
 ## 2. Kontrola wersji
 

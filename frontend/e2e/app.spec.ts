@@ -416,6 +416,18 @@ test("rząd kategorii zanika po prawej, gdy jest więcej do przewinięcia", asyn
 });
 
 test("plan: tydzień od dziś, minione dni zwinięte, przepis dodaje się z panelu", async ({ page }) => {
+  // Czysty plan na ten tydzień: wcześniejsze testy planują na „Jutro”, a w sobotę to ostatnia
+  // karta tygodnia, której ten test używa
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const monday = new Date();
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  const planned = await server.get("/api/plan", { params: { start: iso(monday), end: iso(sunday) } });
+  expect(planned.ok()).toBeTruthy();
+  for (const entry of (await planned.json()) as { id: number }[]) {
+    expect((await server.delete(`/api/plan/${entry.id}`)).ok()).toBeTruthy();
+  }
   await login(page);
   await page.getByRole("button", { name: "Więcej" }).click();
   // Przy otwartym panelu „Więcej” wyróżniona jest tylko ta zakładka
@@ -1120,6 +1132,13 @@ test("porządki: podwójne składniki - wybór nazw do połączenia i nazwy, kt�
   await expect(again.locator(".chip")).toHaveText([/rabarbary/, /rabarbaru/]);
   await again.getByRole("button", { name: "To różne produkty" }).click();
   await expect(page.locator(".duplicate-card", { hasText: "rabarbar" })).toHaveCount(0);
+  // Wybór jest zapamiętany: kolejne wyszukiwanie nie pokazuje tej pary znowu
+  // (inne testy też dodają składniki, więc nie zakładamy pustej listy - tylko brak tej pary)
+  const responded = page.waitForResponse("**/api/ingredients/duplicates");
+  await page.getByRole("button", { name: "🧹 Znajdź podwójne składniki" }).click();
+  await responded;
+  await expect(page.getByRole("button", { name: "🧹 Znajdź podwójne składniki" })).toBeVisible();
+  await expect(page.locator(".duplicate-card", { hasText: "rabarbar" })).toHaveCount(0);
 });
 
 test("start: ekran z logo, a potem lista od razu z pamięci telefonu", async ({ page }) => {
@@ -1583,4 +1602,101 @@ test("czat: stuknięcie w pole chowa pasek zakładek, pole siedzi na dole (klawi
   await page.getByLabel("Wiadomość").blur();
   await expect(html).not.toHaveClass(/kb-open/);
   await expect(page.locator(".tabbar")).toBeVisible();
+});
+
+test("porządki: długie napisy w przyciskach zawijają się, nie wyjeżdżają poza ramkę", async ({ page }) => {
+  await page.route("**/api/auth/status", async (route) => {
+    const response = await route.fetch();
+    route.fulfill({ response, json: { ...(await response.json()), ai_enabled: true } });
+  });
+  await page.route("**/api/recipes/image-search", (route) =>
+    route.fulfill({ json: { running: false, done: 0, found: 0, total: 0, missing: 12 } }),
+  );
+  await login(page);
+  await page.goto("/ustawienia/porzadki");
+  const buttons = page.locator("section.box .wide");
+  await expect(page.getByRole("link", { name: /Podziel przepisy na sekcje/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Znajdź zdjęcia w internecie \(12 bez zdjęcia\)/ })).toBeVisible();
+  // Tekst ma się mieścić w polu treści przycisku (bez paddingu), a nie tylko w jego ramce
+  const overflowing = await buttons.evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        const css = getComputedStyle(el);
+        const left = box.left + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft);
+        const right = box.right - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        return text.left < left - 1 || text.right > right + 1;
+      })
+      .map((el) => el.textContent),
+  );
+  expect(overflowing).toEqual([]);
+  await page.screenshot({ path: "test-results/porzadki-przyciski.png" });
+});
+
+test("porządki: rozmazane zdjęcia bez większej wersji - lista z wyborem podobnego zdjęcia", async ({ page }) => {
+  const pixel = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'><rect width='40' height='30' fill='%23c84'/></svg>";
+  let status = {
+    running: false,
+    done: 0,
+    improved: 0,
+    total: 0,
+    low_res: 2,
+    unchecked: 0,
+    left: [
+      { id: 101, title: "Pierogi ruskie z cebulką i bardzo długim tytułem, który musi się zawinąć", thumb_url: null },
+      { id: 102, title: "Zupa krem z dyni", thumb_url: null },
+    ],
+  };
+  let upgradeStarted = false;
+  await page.route("**/api/recipes/image-upgrade", (route) => {
+    if (route.request().method() === "POST") upgradeStarted = true;
+    route.fulfill({ json: status });
+  });
+  await page.route("**/api/recipes/*/image-candidates", (route) => route.fulfill({ json: [pixel, pixel + "#2"] }));
+  await page.route("**/api/recipes/102/keep-image", (route) => {
+    status = { ...status, low_res: status.low_res - 1, left: status.left.filter((r) => r.id !== 102) };
+    route.fulfill({ json: status });
+  });
+  await login(page);
+  await page.goto("/ustawienia/porzadki");
+
+  // Wszystko już sprawdzone: zamiast przycisku, który powtarzałby to samo, jest lista przepisów
+  await expect(page.getByText(/Rozmazane zdjęcia \(2\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Popraw rozmazane zdjęcia/ })).toHaveCount(0);
+  const row = page.getByRole("button", { name: /Pierogi ruskie/ });
+  // Długi tytuł zawija się: wiersz mieści się w karcie i tekst nie wychodzi poza wiersz
+  const fits = await row.evaluate((el) => {
+    const card = el.closest("section.box")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return el.scrollWidth <= el.clientWidth + 1 && box.left >= card.left - 1 && box.right <= card.right + 1;
+  });
+  expect(fits).toBe(true);
+
+  // Stuknięcie w przepis pokazuje podobne zdjęcia z internetu do wyboru
+  await row.click();
+  await expect(page.locator(".low-res-list .candidates img")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /Pokaż inne/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/porzadki-rozmazane-lista.png" });
+
+  // Wybór zdjęcia zapisuje je raz (podwójne stuknięcie nie wysyła drugiego) i przepis znika z listy
+  let saves = 0;
+  await page.route("**/api/recipes/101/image-from-url", async (route) => {
+    saves += 1;
+    await new Promise((r) => setTimeout(r, 300));
+    status = { ...status, low_res: status.low_res - 1, left: status.left.filter((r) => r.id !== 101) };
+    route.fulfill({ json: { id: 101, title: "Pierogi ruskie" } });
+  });
+  await page.locator(".low-res-list .candidates button").first().dblclick();
+  await expect(page.getByRole("button", { name: /Pierogi ruskie/ })).toHaveCount(0);
+  expect(saves).toBe(1);
+
+  // „Zostaw obecne zdjęcie” chowa drugi przepis z listy, a po nim wraca zwykły przycisk
+  await page.getByRole("button", { name: /Zupa krem z dyni/ }).click();
+  await page.getByRole("button", { name: "Zostaw obecne zdjęcie" }).click();
+  await expect(page.getByRole("button", { name: /Zupa krem z dyni/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Popraw rozmazane zdjęcia \(0\)/ })).toBeDisabled();
+  expect(upgradeStarted).toBe(false);
 });

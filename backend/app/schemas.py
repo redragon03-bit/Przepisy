@@ -5,7 +5,7 @@ To nie są tabele bazy (te są w models.py) - to "umowa" z frontendem.
 
 import re
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel as PydanticModel
 from pydantic import ConfigDict, Field, field_validator
@@ -350,14 +350,24 @@ class MoreImageCandidates(BaseModel):
     round: int = Field(1, ge=0, le=50)  # która prośba o "inne"
 
 
+class LowResRecipe(BaseModel):
+    id: int
+    title: str
+    thumb_url: str | None
+
+
 class ImageUpgradeProgress(BaseModel):
     running: bool
     done: int
     # Ile zdjęć udało się podmienić na większe
     improved: int
     total: int
-    # Ile przepisów nadal ma rozmazane zdjęcie
+    # Ile przepisów nadal ma rozmazane zdjęcie (bez tych, które Darek kazał zostawić)
     low_res: int
+    # Ile z nich jeszcze nie sprawdzaliśmy na stronie źródłowej
+    unchecked: int
+    # Sprawdzone bez skutku: do wyboru podobnego zdjęcia z internetu
+    left: list[LowResRecipe]
 
 
 class ImageSearchProgress(BaseModel):
@@ -524,6 +534,11 @@ class DuplicateGroup(BaseModel):
 class MergeIn(BaseModel):
     keep: str
     others: list[str] = Field(min_length=1)
+
+
+class DifferentIn(BaseModel):
+    # Nazwy z karty „Znajdź podwójne składniki”, które Darek uznał za różne produkty
+    names: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=2, max_length=100)
 
 
 class PromotionOut(BaseModel):

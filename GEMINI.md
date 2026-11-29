@@ -81,7 +81,9 @@ bez podbicia wersji.
 2. Sprawdź otwarte PR-y (`gh pr list --state open`) i ich `ha-addon/config.yaml`. Dwa PR-y z
    różnymi lub kolidującymi numerami już się zdarzyły. Weź numer wyższy niż każdy zajęty.
 3. Schemat `0.MINOR.PATCH`. Poprawka błędu = PATCH, nowa funkcja = MINOR. Zmieniaj tylko linię
-   `version: "X.Y.Z"` (cudzysłowy zostają, job `docker` wycina numer po `"`).
+   `version: "X.Y.Z"` (cudzysłowy zostają, job `docker` wycina numer po `"`). Na górze
+   `ha-addon/CHANGELOG.md` dopisz sekcję `## X.Y.Z` z 1-3 punktami, co Darek zobaczy w
+   aplikacji. To ta lista „Zmiany” na karcie aktualizacji w HA.
 4. Gdy na tej samej gałęzi jest już otwarty PR, dopisz zmiany do niego i podbij wersję w nim.
 5. Po scaleniu job `docker` buduje obraz `ghcr.io/redragon03-bit/przepisy:<wersja>` (amd64 i
    arm64), zwykle kilka minut, limit 30 minut. Dopóki nie skończy się na zielono, dodatek się
@@ -90,7 +92,10 @@ bez podbicia wersji.
    `check_updates`, potem update dodatku `f6f83020_przepisy`. Przed użyciem narzędzi HA
    wywołaj `ha_get_skill_guide`.
 7. Sprawdź log (`ha_get_logs`, `source=supervisor`): start uvicorn i błędy importu. Potem
-   `<adres-aplikacji>/api/health` (adres w prywatnym repo `home-assistant-bibice`).
+   `<adres-aplikacji>/api/health` (adres w prywatnym repo `home-assistant-bibice`). Na koniec
+   odśwież kartę aktualizacji w HA: `homeassistant.update_entity` dla `update.przepisy_update`
+   i sprawdź, że `installed_version` = `latest_version`. Bez tego karta potrafi pokazywać starą
+   wersję i przycisk „Aktualizuj” kończy się błędem „No update available”.
 8. Napisz Darkowi jednym zdaniem: numer wersji, numer PR, co weszło.
 
 ## Role (pliki w `.claude/agents/`)
@@ -105,6 +110,7 @@ i `tools` pomiń.
 | sprawdzenie przed PR lub scaleniem (wszystkie kontrole z CI, regresje) | `.claude/agents/straznik-weryfikacji.md` | uruchamia kontrole, niczego nie poprawia |
 | odtworzenie błędu na iPhonie, sprawdzenie poprawki UI | `.claude/agents/tester-iphone.md` | zrzuty i opis |
 | „coś nie działa między aplikacją a HA” | `.claude/agents/diagnosta-ha.md` | tylko odczyt |
+| przegląd bezpieczeństwa (logowanie, hasła, tokeny, hooki, uprawnienia) | `.claude/agents/audytor-bezpieczenstwa.md` | tylko odczyt, raport do pliku |
 
 Roli `budowniczy-ui.md` nie używaj samodzielnie: zakłada izolowane worktree uruchamiane przez
 skill Claude. Zmiany UI rób według sekcji „Poprawki interfejsu na iPhonie” powyżej.

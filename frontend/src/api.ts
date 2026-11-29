@@ -18,6 +18,7 @@ export type Appearance = Api.AppearanceOut;
 export type Account = Api.AccountOut;
 export type ImageSearchProgress = Api.ImageSearchProgress;
 export type ImageUpgradeProgress = Api.ImageUpgradeProgress;
+export type LowResRecipe = Api.LowResRecipe;
 export type ShoppingItem = Api.ShoppingItemOut;
 export type PlanEntry = Api.MealPlanOut;
 export type AiRecipe = Api.AiRecipe;
@@ -181,6 +182,8 @@ export const api = {
   // Rozmazane zdjęcia: większa wersja tego samego zdjęcia ze strony źródłowej
   imageUpgradeStatus: () => request<ImageUpgradeProgress>("GET", "/api/recipes/image-upgrade"),
   startImageUpgrade: () => request<ImageUpgradeProgress>("POST", "/api/recipes/image-upgrade"),
+  // „Zostaw obecne”: przepis znika z listy rozmazanych zdjęć (do restartu dodatku)
+  keepImage: (id: number) => request<ImageUpgradeProgress>("POST", `/api/recipes/${id}/keep-image`),
   calculateNutrition: (id: number) => request<Recipe>("POST", `/api/recipes/${id}/nutrition`),
   // Wpis w dzienniku gotowania; ocena, notatka i zdjęcie są opcjonalne
   markCooked: (id: number, entry: { rating?: number | null; note?: string; photo?: File | null } = {}) => {
@@ -217,6 +220,8 @@ export const api = {
   // Ten sam produkt zapisany na kilka sposobów ("pomidor", "pomidory") i ich łączenie
   findDuplicateIngredients: () => request<DuplicateGroup[]>("GET", "/api/ingredients/duplicates"),
   mergeIngredients: (keep: string, others: string[]) => request<void>("POST", "/api/ingredients/merge", { keep, others }),
+  // „To różne produkty”: serwer zapamiętuje, żeby tych nazw nie proponować już razem
+  markIngredientsDifferent: (names: string[]) => request<void>("POST", "/api/ingredients/different", { names }),
   addStaple: (name: string) => request<Ingredient>("POST", "/api/ingredients/staples", { name }),
   whatCanICook: (ingredients: string[], maxMissing: number) =>
     request<CookMatch[]>("POST", "/api/cook", { ingredients, max_missing: maxMissing }),

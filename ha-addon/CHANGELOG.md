@@ -1,8 +1,21 @@
 # Zmiany
 
-## 0.28.6
+## 0.29.2
 
 - Zakupy: chemia ogrodowa (Miedzian, nawozy, opryski, środki ochrony roślin, ziemia do kwiatów) trafia do działu „Chemia i dom”, a nie do „Warzywa i owoce” przez słowa typu „do drzewek owocowych”.
+
+## 0.29.1
+
+- Porządki → Znajdź podwójne składniki: „To różne produkty” jest zapamiętane - ta sama para (np. „makaron” i „mąka”) nie wraca przy kolejnym wyszukiwaniu.
+
+## 0.29.0
+
+- Porządki → Popraw rozmazane zdjęcia: przepisy, dla których strona źródłowa nie ma większej wersji zdjęcia, są na liście z miniaturą. Stuknięcie pokazuje podobne zdjęcia z internetu do wyboru („Pokaż inne”, „Własne zdjęcie”), a „Zostaw obecne zdjęcie” chowa przepis z listy.
+- Ponowne stuknięcie „Popraw rozmazane zdjęcia” nie sprawdza drugi raz tych samych zdjęć.
+
+## 0.28.7
+
+- Porządki: długie napisy na przyciskach zawijają się do drugiej linii zamiast wyjeżdżać poza ramkę.
 
 ## 0.28.5
 

@@ -7,6 +7,10 @@ on:
   push:
   pull_request:
 
+# Domyślnie token tylko do odczytu; job docker sam prosi o zapis paczek.
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -15,12 +19,16 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest -q
+      # Testy strażnika agentów (.claude/hooks/straz.py): reguły zgody i blokad
+      - run: python -m pytest -q -p no:cacheprovider ../.claude/hooks
       # Typy TypeScript dla frontendu muszą odpowiadać aktualnemu API
       - run: python -m app.export_types > ../frontend/src/api-types.ts
       - run: git diff --exit-code -- ../frontend/src/api-types.ts
@@ -32,6 +40,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -47,6 +57,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -77,9 +89,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - run: |
-          base=origin/${{ github.base_ref }}
+      - env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base="origin/$BASE_REF"
           if git diff --quiet "$base"...HEAD -- backend/app frontend/src Dockerfile; then exit 0; fi
           if git diff "$base"...HEAD -- ha-addon/config.yaml | grep -q '^+version:'; then exit 0; fi
           echo "::error::Kod się zmienił, ale wersja w ha-addon/config.yaml nie została podbita."
@@ -96,6 +111,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4

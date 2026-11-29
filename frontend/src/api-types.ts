@@ -163,6 +163,10 @@ export interface CookRequest {
   max_missing?: number;
 }
 
+export interface DifferentIn {
+  names: string[];
+}
+
 export interface DuplicateGroup {
   // Nazwa, która zostanie (najczęściej używana)
   keep: string;
@@ -192,6 +196,8 @@ export interface ImageUpgradeProgress {
   improved: number;
   total: number;
   low_res: number;
+  unchecked: number;
+  left: LowResRecipe[];
 }
 
 export interface ImportJobOut {
@@ -243,6 +249,12 @@ export interface IngredientUpdate {
 export interface LoginIn {
   name?: string;
   password: string;
+}
+
+export interface LowResRecipe {
+  id: number;
+  title: string;
+  thumb_url: string | null;
 }
 
 export interface MealPlanIn {

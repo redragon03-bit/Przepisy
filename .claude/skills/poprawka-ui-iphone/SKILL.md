@@ -35,7 +35,7 @@ Główne urządzenie: iPhone 13, Safari, aplikacja dodana do ekranu głównego.
 - `<input type="date">`: wybór daty nie zawsze daje `change` z fokusem - zapisuj od razu
   po zmianie wartości (0.8.3). Chromium bez okna nie wysyła `blur`; w testach `focusout`.
 - Service worker, Wake Lock, Web Push i offline z ikony działają tylko po **https**
-  (`https://przepisy.tail17212f.ts.net`), nie po `http://100.111.105.7:8000`.
+  (`<adres-aplikacji>` z prywatnego repo `home-assistant-bibice`), nie po `http://<adres-HA>:8000`.
 - Bezpieczne strefy (notch, dolny pasek): `env(safe-area-inset-*)`.
 - Pole tekstowe z czcionką mniejszą niż 16 px powoduje powiększanie ekranu przy fokusie.
 - Testy e2e działają w Chromium, nie w prawdziwym WebKit - przy błędach specyficznych
