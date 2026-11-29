@@ -536,6 +536,11 @@ class MergeIn(BaseModel):
     others: list[str] = Field(min_length=1)
 
 
+class DifferentIn(BaseModel):
+    # Nazwy z karty „Znajdź podwójne składniki”, które Darek uznał za różne produkty
+    names: list[str] = Field(min_length=2, max_length=20)
+
+
 class PromotionOut(BaseModel):
     id: int
     store: str

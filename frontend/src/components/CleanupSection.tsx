@@ -50,7 +50,12 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
     }
   };
 
-  const skip = (group: DuplicateGroup) => setDuplicates((list) => list && list.filter((g) => g !== group));
+  const skip = async (group: DuplicateGroup) => {
+    // Zapisujemy na serwerze - bez tego ta sama para wracała przy każdym wyszukiwaniu
+    if (await run(() => api.markIngredientsDifferent([group.keep, ...group.others]).then(() => true))) {
+      setDuplicates((list) => list && list.filter((g) => g !== group));
+    }
+  };
 
   // Postęp poprawiania zdjęć odświeżamy co kilka sekund, dopóki trwa
   const upgrading = upgrade?.running ?? false;

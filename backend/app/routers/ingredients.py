@@ -8,15 +8,26 @@ from ..auth import CurrentUser, current_user, require_auth, require_owner
 from ..config import get_settings
 from ..database import get_db
 from ..models import Ingredient, RecipeIngredient
-from ..schemas import CookMatch, CookRequest, DuplicateGroup, IngredientOut, IngredientUpdate, MergeIn, StapleIn
+from ..schemas import (
+    CookMatch,
+    CookRequest,
+    DifferentIn,
+    DuplicateGroup,
+    IngredientOut,
+    IngredientUpdate,
+    MergeIn,
+    StapleIn,
+)
 from ..services import ai
 from ..services.ingredients import (
     get_or_create_ingredient,
     group_similar,
+    mark_different,
     merge_ingredients,
     normalize_name,
     same_product,
     split_different,
+    split_marked_different,
 )
 from ..services.kitchen import Marks
 from ..services.matching import find_recipes
@@ -104,13 +115,20 @@ def find_duplicates(db: Session = Depends(get_db)):
         except ai.AiError:
             pass  # bez AI zostają podobne formy wyrazu
     result = []
-    for group in groups:
+    # Nazwy, które Darek oznaczył jako różne produkty, nie wracają w jednej grupie
+    for group in split_marked_different(groups):
         # Zostaje nazwa z największą liczbą przepisów, przy remisie krótsza
         keep = min(group, key=lambda n: (-counts[n], len(n), n))
         result.append(DuplicateGroup(keep=keep, others=[n for n in group if n != keep],
                                      recipe_count=sum(counts[n] for n in group),
                                      counts={n: counts[n] for n in group}))
     return result
+
+
+@router.post("/ingredients/different", status_code=204, dependencies=[Depends(require_owner)])
+def different(data: DifferentIn):
+    """„To różne produkty”: zapamiętuje, żeby tych nazw nie proponować już do połączenia."""
+    mark_different([normalize_name(n) for n in data.names])
 
 
 @router.post("/ingredients/merge", status_code=204, dependencies=[Depends(require_owner)])
