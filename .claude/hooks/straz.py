@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 
 # Ile godzin zielona bramka jest ważna
 BRAMA_WAZNA_H = 3
@@ -163,7 +164,7 @@ HA_ODCZYT_WBUDOWANY = re.compile(r"(__|-)(GetLiveContext|GetDateTime)$")
 # Zamknięta lista odczytu: nowe narzędzie serwera ha-mcp najpierw zapyta, dopóki go tu nie
 # dopiszemy. Obraz z kamery celowo poza listą (dane domu).
 HA_ODCZYT = re.compile(
-    r"(__|-)ha_(get_(skill_guide|logs|state|entity|todo|app|integration|history|system_health"
+    r"(__|-)ha_(get_(skill_guide|logs|state|entity|todo|integration|history|system_health"
     r"|overview|device|zone|operation_status|automation_traces|hacs_info)"
     r"|search|list_services|list_floors_areas|eval_template"
     r"|config_get_(calendar_events|automation|category|dashboard|label|scene|script)"
@@ -255,6 +256,56 @@ def normuj(sciezka):
     return re.sub(r"(?<=[^/:]):[^/]*$", "", s)
 
 
+# --- Klucze i hasła w treści -----------------------------------------------------------
+# Opcje dodatków HA (np. Przepisy) zawierają klucze API i hasło aplikacji jawnym tekstem.
+# Dariusz nie chce ich zmieniać, więc pilnujemy, żeby żaden agent ich nigdzie nie wysłał:
+# w poleceniu, w zapisanym pliku, w komentarzu na GitHubie, w artefakcie, w wiadomości.
+# Rozpoznajemy klucze po formacie dostawcy, a hasło po nazwie opcji dodatku z wartością.
+KLUCZ_API = re.compile(
+    r"(?<![\w-])("
+    r"AIza[0-9A-Za-z_-]{30,}"  # Google API
+    r"|AQ\.[0-9A-Za-z_-]{30,}"  # Google (Gemini), nowy format
+    r"|gsk_[0-9A-Za-z]{30,}"  # Groq
+    r"|mstrl_[0-9A-Za-z_-]{20,}"  # Mistral
+    r"|sk-ant-[0-9A-Za-z_-]{20,}"  # Anthropic
+    r"|sk-(proj-)?[0-9A-Za-z_-]{30,}"  # OpenAI
+    r"|xai-[0-9A-Za-z]{30,}"  # xAI
+    r"|gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,}"  # GitHub
+    r"|eyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}"  # JWT (token HA)
+    r")"
+)
+# "app_password": "<wartość>" (opcja dodatku), ale nie mapowanie na zmienną APP_PASSWORD
+HASLO_DODATKU = re.compile(
+    r"""(app_password|haslo_aplikacji)["']?\s*[:=]\s*["'](?!(?-i:[A-Z0-9_]+)["'])[^"'\s]{4,}["']""",
+    re.IGNORECASE,
+)
+
+
+def napisy(wejscie):
+    """Wszystkie napisy z argumentów narzędzia (także zagnieżdżone), z wersją po
+    zdekodowaniu URL i bez ucieczek JSON-a."""
+    wynik = []
+    stos = [wejscie]
+    while stos:
+        x = stos.pop()
+        if isinstance(x, str):
+            wynik += [x, urllib.parse.unquote(x), x.replace('\\"', '"')]
+        elif isinstance(x, dict):
+            stos += list(x.values())
+        elif isinstance(x, (list, tuple)):
+            stos += list(x)
+    return wynik
+
+
+def wysyla_sekret(wejscie):
+    for t in napisy(wejscie):
+        if KLUCZ_API.search(t):
+            return "klucz API albo token"
+        if HASLO_DODATKU.search(t):
+            return "hasło aplikacji"
+    return None
+
+
 def sprawdz(dane):
     """Zwraca (decyzja, powód) albo None, gdy przepuszczamy."""
     narzedzie = dane.get("tool_name") or dane.get("toolName") or ""
@@ -264,6 +315,16 @@ def sprawdz(dane):
             wejscie = json.loads(wejscie)
         except ValueError:
             pass
+
+    # Każde narzędzie (matcher w settings.json to ".*"): klucz albo hasło w argumentach
+    rodzaj = wysyla_sekret(wejscie)
+    if rodzaj:
+        return (
+            "deny",
+            f"Zablokowane: argumenty zawierają {rodzaj} (np. z opcji dodatku HA). Nie "
+            "wysyłamy i nie zapisujemy ich nigdzie, także w skrócie. Opisz problem bez "
+            "wartości.",
+        )
 
     if narzedzie in POWLOKI:
         polecenie = ""
@@ -301,6 +362,12 @@ def sprawdz(dane):
     jest_ha = HA_NARZEDZIE.search(narzedzie) or serwer_ha or HA_INTENCJA.search(narzedzie)
     # Odczyt wbudowanego serwera liczy się tylko na serwerze HA, nie dla narzędzi ha_*
     odczyt = HA_ODCZYT.search(narzedzie) or (serwer_ha and HA_ODCZYT_WBUDOWANY.search(narzedzie))
+    if jest_ha and re.search(r"(__|-)ha_get_app$", narzedzie, re.IGNORECASE):
+        return (
+            "ask",
+            "Odczyt dodatków HA pokazuje ich opcje jawnym tekstem (hasła, klucze API). "
+            "Wymaga zgody Dariusza; do logów dodatku użyj ha_get_logs.",
+        )
     if jest_ha and not odczyt:
         return "ask", "Ta zmiana w Home Assistant wymaga zgody Dariusza."
 
