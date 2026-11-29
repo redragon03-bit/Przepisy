@@ -7,7 +7,8 @@ zanim zgłosisz Darkowi „gotowe”, zbierz recenzje przez `hc` (Herdr Core,
 manual: `hc --skill`). Raporty trafiają do `C:/Users/dariu/AppData/Local/Temp/przepisy-review/`
 (najpierw `mkdir -p` tego folderu i usuń stare raporty).
 
-**Kiedy który recenzent:** `agy` (punkt 1) zawsze. Copilota (punkt 2) uruchamiaj tylko przy
+**Kiedy który recenzent:** `agy` (punkt 1) zawsze, poza zmianą, którą sam napisał
+(„Rotacja autora”). Copilota (punkt 2) uruchamiaj tylko przy
 większych zmianach: powyżej ok. 150 zmienionych linii kodu aplikacji albo przy zmianach
 bezpieczeństwa i hooków (`.claude/hooks/`, `.claude/settings.json`, logowanie, hasła,
 tokeny, uprawnienia; te zawsze, bez względu na rozmiar). Linie kodu aplikacji liczysz
@@ -75,6 +76,100 @@ względem `main` tylko w `backend/app` i `frontend/src`, bez testów, `api-types
    - **odrzucone** uwagi (kto zgłosił, dlaczego odrzuciłeś),
    - czy Copilot był dostępny i czy kontrole przeszły.
 
+## Rotacja autora
+
+Tylko w Herdr (`hc` jest). Polecenia z tej sekcji uruchamiaj w narzędziu Bash (Git Bash).
+
+**Kiedy losujesz.** Przy zadaniach, które zmieniają kod: UI i logika frontendu, backend, testy.
+Nie losujesz przy samej dokumentacji ani przy zadaniach z listy „nigdy `agy`”. Nowy układ albo
+nowy element ekranu: najpierw Ty pokazujesz Darkowi propozycję (GEMINI.md), losujesz dopiero po
+jego OK. Paczka zadań z `zespol-ui` (jeden numer wersji, jeden PR) ma jeden los i jednego autora
+dla wszystkich zadań. Losowanie:
+
+    python3 -c "import random; r = random.random(); print(f'{r:.3f}', 'agy' if r < 1/3 else 'Claude')"
+
+Mniej więcej co trzecie zadanie pisze `agy`, resztę Claude (`budowniczy-ui` albo Ty, jak dotąd).
+Wylosowaną liczbę i autora podajesz w podsumowaniu dla Darka i w opisie PR (linia
+`Autor: agy (los 0.214)` albo `Autor: Claude (los 0.731)`; bez losowania:
+`Autor: Claude (bez losowania: <powód>)`).
+
+**Nigdy `agy` jako autor** (pisze Claude, bez losowania): `.claude/` (role, skille, ustawienia),
+hooki, `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `.github/`, sekrety i `.env*`, logowanie, hasła,
+tokeny i konta (`backend/app/auth.py`, `backend/app/routers/auth.py`, `require_auth` w
+`backend/app/main.py`, `backend/app/config.py`, `LoginPage.tsx`, `AccountsSection.tsx`),
+uprawnienia, Tailscale, narzędzia HA i zapis w live HA, wydanie dodatku (`ha-addon/`,
+`repository.yaml`, `Dockerfile`, `.dockerignore`, `docker-compose.yml`), nowe zależności
+(`package*.json`, `requirements*.txt`), schemat bazy (`models.py`, `database.py`). Gdy zadanie
+wymaga zmiany choć jednego z tych miejsc, całe pisze Claude.
+
+**Gdy pisze `agy`** (zastępuje `budowniczy-ui` w kroku 2 skilla `zespol-ui`; bramka, recenzja i
+PR zostają):
+1. Ty tworzysz worktree i gałąź (ścieżki bezwzględne, `<nazwa>` najwyżej 22 znaki `a-z0-9-`):
+   `git -C C:/projekty/Przepisy fetch origin main`, potem
+   `git -C C:/projekty/Przepisy worktree add C:/projekty/Przepisy-wt/<nazwa> -b feature/<nazwa> origin/main`
+   i `npm --prefix C:/projekty/Przepisy-wt/<nazwa>/frontend ci` (w piaskownicy `agy` nie ma sieci).
+2. Ustawienia tylko na tę sesję robisz ze wzoru `.claude/agy-autor.json`, wstawiając pełną
+   ścieżkę worktree (reguły plików w piaskownicy muszą mieć ścieżki bezwzględne; ze względną
+   `agy` nie uruchomi żadnego polecenia):
+
+       mkdir -p C:/Users/dariu/AppData/Local/Temp/przepisy-review/<nazwa>
+       sed "s#<WORKTREE>#C:/projekty/Przepisy-wt/<nazwa>#g" C:/projekty/Przepisy-wt/<nazwa>/.claude/agy-autor.json > C:/Users/dariu/AppData/Local/Temp/przepisy-review/<nazwa>/agy-autor.json
+
+3. Uruchamiasz `agy` przez `hc` w tym worktree. W treści zadania bez backticków, znaku dolara i
+   podwójnego cudzysłowu. Zadanie w formacie ZADANIE / GOTOWE GDY / EKRAN ze skilla `zespol-ui`,
+   plus jedna z dwóch linii kontroli:
+   - UI: „Zasady z GEMINI.md, sekcja Poprawki interfejsu na iPhonie. Dopisz test e2e w
+     frontend/e2e/app.spec.ts. Nie uruchamiaj backendu ani Playwright, e2e i zrzuty zrobi CI.
+     Na koniec uruchom w frontend: npm run lint, npm test, npm run build.”
+   - backend: „Dopisz test w backend/tests. Pytest, ruff i export_types nie działają tu
+     lokalnie, zrobi je CI; nie próbuj instalować pakietów.”
+
+       hc run --bg --name autor-agy-<nazwa> --cwd C:/projekty/Przepisy-wt/<nazwa> agy --sandbox --mode accept-edits --settings C:/Users/dariu/AppData/Local/Temp/przepisy-review/<nazwa>/agy-autor.json -i "<ZADANIE, GOTOWE GDY, EKRAN>. <linia kontroli>. Pracujesz tylko w tym katalogu. Zakazane: git push, git commit, gh, narzędzia Home Assistant, nowe zależności, zmiany w .claude/, CLAUDE.md, GEMINI.md, .github/, ha-addon/, logowaniu i schemacie bazy. Nie wpisuj adresów, tokenów ani danych domu. Nie uruchamiaj innych agentów ani subagentów. Na koniec napisz, co zmieniłeś i jaki był wynik kontroli."
+
+   Po starcie `hc read autor-agy-<nazwa>` jak przy recenzentach (okno zaufania, `hc send`, gdy
+   zadanie nie dotarło), potem `hc wait autor-agy-<nazwa>` (timeout to tylko przypomnienie).
+   Prośby `agy` o zgodę (status `blocked`): zapis pliku poza worktree („outside workspace”) i
+   uruchomienie polecenia poza piaskownicą zawsze odrzucasz („No”, „deny”), nigdy „always
+   allow”. Gdy bez tego nie da się skończyć zadania, przerwij i napisz Darkowi.
+4. Gdy skończy: `git status` i `git diff` w worktree. Plik spoza zakresu cofasz (`git restore`,
+   nowe pliki usuwasz). Gdy zadanie naprawdę wymagało zmiany z listy „nigdy `agy`”, przerywasz
+   rotację: zadanie przejmuje `budowniczy-ui`. Sprawdzasz też, czy w zmianie nie ma adresów,
+   tokenów ani danych domu (repo jest publiczne).
+5. Ty jesteś recenzentem (tak jak dziś przy raportach `agy`): czytasz cały diff i poprawiasz to,
+   co słuszne. Potem podbijasz wersję (`wydanie-dodatku`) i robisz commit na gałęzi
+   `feature/<nazwa>` w worktree, bo bramka i recenzent czytają `git diff origin/main...HEAD`.
+6. Dalej jak w `zespol-ui`: `straznik-weryfikacji`, `recenzent-zmian` w trybie przeciwnika,
+   opcjonalnie `tester-iphone`, a przy większej zmianie (próg z „Kiedy który recenzent”) także
+   Copilot. Przeglądu `agy` (`review-agy`) przy tym zadaniu nie robisz, bo to jego kod. Poprawki
+   po FAIL albo uwagach blokujących wysyłasz do tej samej sesji
+   (`hc send autor-agy-<nazwa> "POPRZEDNIE UWAGI: ..."`), a po jego pracy znowu krok 4 i commit;
+   limit 3 rund jak w `zespol-ui`.
+7. Push i PR robisz Ty, jak w kroku 5 `zespol-ui` (gałąź `feature/<nazwa>`). W opisie PR:
+   autor, los, przyjęte i odrzucone poprawki. `agy` zamykasz (`hc kill autor-agy-<nazwa>`, potem
+   `hc rm autor-agy-<nazwa>`) i usuwasz plik `przepisy-review/<nazwa>/agy-autor.json`. Worktree
+   usuń po scaleniu, bez `--force`.
+
+Gdy `agy` nie wystartuje z piaskownicą albo sesja padnie, nie uruchamiaj go bez niej: zadanie
+przejmuje `budowniczy-ui`, a Ty podajesz to w podsumowaniu.
+
+**Co daje piaskownica** (sprawdzone 29.11.2026, `agy` 1.5.20, Windows 11 25H2):
+- polecenia w terminalu nie mają sieci;
+- zapis z terminala i narzędziem plików działa tylko w worktree; pliki i katalogi z listy deny
+  we wzorze (także nowe pliki w nich) są tylko do odczytu, również przy innej wielkości liter i
+  z `\`;
+- `git add` i `git commit` się nie udają (indeks worktree leży w `.git` głównego repo); reguła
+  deny łapie zmieniające podpolecenia gita także z `-C`, `.exe` i po `&&`, a przepuszcza odczyt
+  (`git diff`, `git log`); `gh` i `curl` są zablokowane;
+- prywatne repo `home-assistant-bibice` i pliki `.env` głównego checkoutu są dla `agy`
+  nieczytelne, a profil Darka (tokeny `gh`, klucze SSH) jest ukryty;
+- `npm run lint`, `npm test` i `npm run build` działają.
+
+Czego piaskownica nie blokuje albo nie umożliwia:
+- odczytu innych folderów w `C:\projekty`;
+- wyszukiwarki Google (`search_web`);
+- backendu: `pytest` i `export_types` nie działają lokalnie także poza piaskownicą (brak
+  zależności, `lxml`), więc rozstrzyga CI, jak opisano niżej.
+
 ## Kto za co odpowiada
 
 Role są opisane w `.claude/agents/` (nazwy plików zostają). Dłuższe role uruchamiasz przez `hc`
@@ -90,7 +185,8 @@ przez `hc` jak w „Praca zespołowa”.
 | szybki przegląd diffu przed pushem | `recenzent-zmian` | subagent |
 | komplet kontroli z CI przed PR | `straznik-weryfikacji` | subagent |
 | coś nie działa między aplikacją a HA | `diagnosta-ha` | subagent (tylko narzędzia HA do odczytu) |
-| każda zmiana kodu | `agy` | `hc` (`review-agy`) |
+| zmiana kodu, gdy los wskazał `agy` („Rotacja autora”) | `agy` jako autor | `hc` (`autor-agy-<nazwa>`), piaskownica; recenzja, commit i PR: Ty |
+| każda zmiana kodu (poza napisaną przez `agy`) | `agy` | `hc` (`review-agy`) |
 | zmiana ponad ok. 150 linii kodu aplikacji, bezpieczeństwo albo hooki | Copilot | `hc` (`review-copilot`) |
 | scalenie PR i aktualizacja dodatku | Ty, skill `wydanie-dodatku` | **tylko po zgodzie Darka** |
 

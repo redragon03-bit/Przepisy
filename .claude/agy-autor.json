@@ -1,0 +1,41 @@
+{
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox",
+  "permissions": {
+    "allow": ["write_file(<WORKTREE>)"],
+    "deny": [
+      "read_url(*)", "execute_url(*)", "mcp(*)",
+      "command(regex:(?is)(^|.*[\\s;&|(])(\\S*[\\\\/])?git(\\.exe)?([\\s\\\\]+(-[cC][\\s\\\\]+\\S+|-\\S+))*[\\s\\\\]+(push|commit|add|rm|mv|restore|reset|rebase|merge|cherry-pick|revert|apply|am|checkout|switch|branch|tag|stash|config|remote|worktree|clean|fetch|pull|update-index|update-ref|credential|gc|init|lfs|notes|submodule|sparse-checkout|bisect|replace|maintenance|prune|reflog|filter-branch|bundle|hook)\\b.*)",
+      "command(regex:(?is).*\\b(gh|curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(\\.exe)?\\b.*)",
+      "write_file(<WORKTREE>/.claude)",
+      "write_file(<WORKTREE>/.github)",
+      "write_file(<WORKTREE>/.git)",
+      "write_file(<WORKTREE>/CLAUDE.md)",
+      "write_file(<WORKTREE>/GEMINI.md)",
+      "write_file(<WORKTREE>/AGENTS.md)",
+      "write_file(<WORKTREE>/.mcp.json)",
+      "write_file(<WORKTREE>/ha-addon)",
+      "write_file(<WORKTREE>/repository.yaml)",
+      "write_file(<WORKTREE>/Dockerfile)",
+      "write_file(<WORKTREE>/.dockerignore)",
+      "write_file(<WORKTREE>/docker-compose.yml)",
+      "write_file(<WORKTREE>/backend/app/auth.py)",
+      "write_file(<WORKTREE>/backend/app/routers/auth.py)",
+      "write_file(<WORKTREE>/backend/app/config.py)",
+      "write_file(<WORKTREE>/backend/app/models.py)",
+      "write_file(<WORKTREE>/backend/app/database.py)",
+      "write_file(<WORKTREE>/frontend/src/pages/LoginPage.tsx)",
+      "write_file(<WORKTREE>/frontend/src/components/AccountsSection.tsx)",
+      "write_file(<WORKTREE>/backend/requirements.txt)",
+      "write_file(<WORKTREE>/backend/requirements-dev.txt)",
+      "write_file(<WORKTREE>/frontend/package.json)",
+      "write_file(<WORKTREE>/frontend/package-lock.json)",
+      "read_file(<WORKTREE>/.env)",
+      "read_file(<WORKTREE>/backend/.env)",
+      "read_file(C:/projekty/Przepisy/.env)",
+      "read_file(C:/projekty/Przepisy/backend/.env)",
+      "read_file(C:/projekty/Przepisy/data)",
+      "read_file(C:/projekty/home-assistant-bibice)"
+    ]
+  }
+}
