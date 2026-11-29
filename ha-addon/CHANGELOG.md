@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.29.2
+
+- Zakupy: chemia ogrodowa (Miedzian, nawozy, opryski, środki ochrony roślin, ziemia do kwiatów) trafia do działu „Chemia i dom”, a nie do „Warzywa i owoce” przez słowa typu „do drzewek owocowych”.
+
 ## 0.29.1
 
 - Porządki → Znajdź podwójne składniki: „To różne produkty” jest zapamiętane - ta sama para (np. „makaron” i „mąka”) nie wraca przy kolejnym wyszukiwaniu.
