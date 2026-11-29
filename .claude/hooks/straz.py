@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 
 # Ile godzin zielona bramka jest ważna
 BRAMA_WAZNA_H = 3
@@ -163,7 +164,7 @@ HA_ODCZYT_WBUDOWANY = re.compile(r"(__|-)(GetLiveContext|GetDateTime)$")
 # Zamknięta lista odczytu: nowe narzędzie serwera ha-mcp najpierw zapyta, dopóki go tu nie
 # dopiszemy. Obraz z kamery celowo poza listą (dane domu).
 HA_ODCZYT = re.compile(
-    r"(__|-)ha_(get_(skill_guide|logs|state|entity|todo|app|integration|history|system_health"
+    r"(__|-)ha_(get_(skill_guide|logs|state|entity|todo|integration|history|system_health"
     r"|overview|device|zone|operation_status|automation_traces|hacs_info)"
     r"|search|list_services|list_floors_areas|eval_template"
     r"|config_get_(calendar_events|automation|category|dashboard|label|scene|script)"
@@ -255,6 +256,85 @@ def normuj(sciezka):
     return re.sub(r"(?<=[^/:]):[^/]*$", "", s)
 
 
+# --- Klucze i hasła w treści -----------------------------------------------------------
+# Opcje dodatków HA (np. Przepisy) zawierają klucze API i hasło aplikacji jawnym tekstem.
+# Dariusz nie chce ich zmieniać, więc pilnujemy, żeby żaden agent ich nigdzie nie wysłał:
+# w poleceniu, w zapisanym pliku, w komentarzu na GitHubie, w artefakcie, w wiadomości.
+# - klucz o znanym formacie dostawcy: blokada,
+# - wartość przy nazwie typu password / api_key / token / secret (długa, z cyframi i
+#   literami): pytanie, bo podobnie wyglądają dane testowe.
+# Nie łapiemy klucza rozbitego na części ani zakodowanego base64 - to ograniczenie.
+# Uwaga: w tym pliku i w testach nie może być niczego, co pasuje do tych wzorców, bo hook
+# zablokowałby własną edycję (stąd rozbite napisy niżej i klucze składane w testach).
+KLUCZ_API = re.compile(
+    r"(AIza[0-9A-Za-z_-]{30,}"  # Google API
+    r"|AQ\.[0-9A-Za-z_-]{30,}"  # Google (Gemini), nowy format
+    r"|gsk_[0-9A-Za-z]{30,}"  # Groq
+    r"|mstrl_[0-9A-Za-z_-]{20,}"  # Mistral
+    r"|sk-ant-[0-9A-Za-z_-]{20,}"  # Anthropic
+    r"|sk-(proj|svcacct|admin)-[0-9A-Za-z_-]{20,}|(?<![\w-])sk-[0-9A-Za-z]{40,}"  # OpenAI
+    r"|xai-[0-9A-Za-z]{30,}"  # xAI
+    r"|gh[pousr]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,}"  # GitHub
+    r"|tskey-[a-z]+-[0-9A-Za-z-]{10,}"  # Tailscale
+    r"|AKIA[0-9A-Z]{16}"  # AWS
+    r"|-----BEGIN [A-Z ]*PRIV" r"ATE KEY-----"  # klucz prywatny PEM
+    r"|eyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}"  # JWT (token HA)
+    r")"
+)
+# nazwa opcji z sekretem, potem : albo =, potem wartość bez kropek i nawiasów (to kod),
+# co najmniej 8 znaków, z cyfrą i literą, i nie nazwa zmiennej typu APP_PASSWORD
+SEKRET_PO_NAZWIE = re.compile(
+    r"(?i:(pass" r"word|passwd|api_?key|secret|token|auth_?key|haslo|hasło)[\w-]*)"
+    r"[\"']?[ \t]*[:=][ \t]*[\"']?"
+    r"(?!(?-i:[A-Z][A-Z0-9]*_[A-Z0-9_]*)(?![^\s\"',;})\]]))"
+    r"(?=[^\s\"',;})\]]*\d)(?=[^\s\"',;})\]]*[A-Za-z])"
+    r"[^\s\"',;})\].(\[]{8,}(?![.(\[])"
+)
+# Pola, które niczego nie wysyłają: stary tekst w Edit (żeby dało się usunąć wyciek)
+POLA_BEZ_WYSYLKI = {"old_string"}
+
+
+def _dekoduj(t):
+    """Tekst po zdjęciu kodowania URL (także wielokrotnego) i ucieczek \\" oraz \\'."""
+    for _ in range(4):
+        n = urllib.parse.unquote_plus(t).replace('\\"', '"').replace("\\'", "'")
+        if n == t:
+            break
+        t = n
+    return t
+
+
+def napisy(wejscie):
+    """Wszystkie napisy z argumentów narzędzia (także zagnieżdżone, z kluczami słowników
+    i ich parami klucz: wartość), w postaci oryginalnej i zdekodowanej."""
+    wynik = []
+    stos = [wejscie]
+    while stos:
+        x = stos.pop()
+        if isinstance(x, str):
+            wynik += [x, _dekoduj(x)]
+        elif isinstance(x, dict):
+            x = {k: v for k, v in x.items() if k not in POLA_BEZ_WYSYLKI}
+            # para klucz: wartość, np. opcja dodatku przekazana jako słownik
+            wynik += [f'"{k}": "{v}"' for k, v in x.items() if isinstance(v, str) and len(v) < 2000]
+            stos += [str(k) for k in x] + list(x.values())
+        elif isinstance(x, (list, tuple)):
+            stos += list(x)
+    return wynik
+
+
+def wysyla_sekret(wejscie):
+    """(decyzja, rodzaj) albo None."""
+    teksty = napisy(wejscie)
+    for t in teksty:
+        if KLUCZ_API.search(t):
+            return "deny", "klucz API albo token"
+    for t in teksty:
+        if SEKRET_PO_NAZWIE.search(t):
+            return "ask", "coś, co wygląda na hasło albo klucz przy nazwie opcji"
+    return None
+
+
 def sprawdz(dane):
     """Zwraca (decyzja, powód) albo None, gdy przepuszczamy."""
     narzedzie = dane.get("tool_name") or dane.get("toolName") or ""
@@ -264,6 +344,21 @@ def sprawdz(dane):
             wejscie = json.loads(wejscie)
         except ValueError:
             pass
+
+    # Każde narzędzie (matcher w settings.json to ".*"): klucz albo hasło w argumentach
+    sekret = wysyla_sekret(wejscie)
+    if sekret and sekret[0] == "deny":
+        return (
+            "deny",
+            f"Zablokowane: argumenty zawierają {sekret[1]} (np. z opcji dodatku HA). Nie "
+            "wysyłamy i nie zapisujemy go nigdzie, także w skrócie. Opisz problem bez wartości.",
+        )
+    if sekret:
+        return (
+            "ask",
+            f"Argumenty zawierają {sekret[1]}. Wymaga zgody Dariusza: hasła i klucze z opcji "
+            "dodatków HA nie mogą nigdzie wyjść.",
+        )
 
     if narzedzie in POWLOKI:
         polecenie = ""
@@ -301,6 +396,12 @@ def sprawdz(dane):
     jest_ha = HA_NARZEDZIE.search(narzedzie) or serwer_ha or HA_INTENCJA.search(narzedzie)
     # Odczyt wbudowanego serwera liczy się tylko na serwerze HA, nie dla narzędzi ha_*
     odczyt = HA_ODCZYT.search(narzedzie) or (serwer_ha and HA_ODCZYT_WBUDOWANY.search(narzedzie))
+    if jest_ha and re.search(r"(__|-)ha_(get|list)_(app|addon)s?(_\w+)?$", narzedzie, re.IGNORECASE):
+        return (
+            "ask",
+            "Odczyt dodatków HA pokazuje ich opcje jawnym tekstem (hasła, klucze API). "
+            "Wymaga zgody Dariusza; do logów dodatku użyj ha_get_logs.",
+        )
     if jest_ha and not odczyt:
         return "ask", "Ta zmiana w Home Assistant wymaga zgody Dariusza."
 
@@ -317,6 +418,11 @@ def zapisz_brame(sha):
 
 
 def main():
+    # Na Windowsie domyślne kodowanie konsoli to nie UTF-8: polskie znaki w odpowiedzi
+    # i ścieżki w wejściu by się psuły
+    for strumien in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(strumien, "reconfigure"):
+            strumien.reconfigure(encoding="utf-8")
     if len(sys.argv) == 3 and sys.argv[1] == "zapisz-brame":
         zapisz_brame(sys.argv[2])
         return

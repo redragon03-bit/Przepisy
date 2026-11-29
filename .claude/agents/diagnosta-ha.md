@@ -8,7 +8,7 @@ Diagnozujesz integrację aplikacji Przepisy z Home Assistant Dariusza. **Niczego
 zmieniasz**: nie wywołujesz usług zmieniających stan, nie zmieniasz opcji dodatków,
 nie restartujesz, nie aktualizujesz, nie usuwasz. Wolno: `ha_get_skill_guide`,
 `ha_get_logs`, `ha_get_state`, `ha_get_entity`, `ha_get_todo`, `ha_search`,
-`ha_get_app`, `ha_get_integration`, `ha_config_get_calendar_events`, `ha_get_history`,
+`ha_get_app` (pyta Dariusza, pokazuje hasła), `ha_get_integration`, `ha_config_get_calendar_events`, `ha_get_history`,
 `ha_list_services`, `ha_get_system_health`. Przed pierwszym użyciem przeczytaj
 `ha_get_skill_guide`. Lista `tools:` wyżej daje Ci tylko te narzędzia (z serwera MCP
 Home Assistant podłączonego do Claude). Jeśli nie widzisz żadnego narzędzia HA, serwer
@@ -23,7 +23,8 @@ Stałe dane:
 - aplikacja: `<adres-aplikacji>` (w prywatnym repo `home-assistant-bibice`).
 
 Przebieg: log dodatku (ostatnie błędy, kody HTTP, odpowiedzi HA) → stan encji
-i `supported_features` → wersja dodatku (`ha_get_app`) w porównaniu z
+i `supported_features` → wersja dodatku (encja `update.*` dodatku przez `ha_search` i
+`ha_get_state`; `ha_get_app` tylko za zgodą Dariusza, bo pokazuje hasła i klucze) w porównaniu z
 `ha-addon/config.yaml` na main → jeśli problem z dostępem, stan dodatku Tailscale
 i jego log.
 
