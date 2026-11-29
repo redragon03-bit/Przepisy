@@ -1129,6 +1129,13 @@ test("porządki: podwójne składniki - wybór nazw do połączenia i nazwy, kt�
   await expect(again.locator(".chip")).toHaveText([/rabarbary/, /rabarbaru/]);
   await again.getByRole("button", { name: "To różne produkty" }).click();
   await expect(page.locator(".duplicate-card", { hasText: "rabarbar" })).toHaveCount(0);
+  // Wybór jest zapamiętany: kolejne wyszukiwanie nie pokazuje tej pary znowu
+  // (inne testy też dodają składniki, więc nie zakładamy pustej listy - tylko brak tej pary)
+  const responded = page.waitForResponse("**/api/ingredients/duplicates");
+  await page.getByRole("button", { name: "🧹 Znajdź podwójne składniki" }).click();
+  await responded;
+  await expect(page.getByRole("button", { name: "🧹 Znajdź podwójne składniki" })).toBeVisible();
+  await expect(page.locator(".duplicate-card", { hasText: "rabarbar" })).toHaveCount(0);
 });
 
 test("start: ekran z logo, a potem lista od razu z pamięci telefonu", async ({ page }) => {

@@ -28,6 +28,10 @@ def client():
     image_search.checked_images.clear()
     image_search.kept_images.clear()
     image_search.upgrade_progress.update(running=False, done=0, improved=0, total=0)
+    # Pary „to różne produkty” z poprzedniego testu
+    from app.services import ingredients
+
+    ingredients._different_file().unlink(missing_ok=True)
     auth.forget_owner_name()
     Base.metadata.drop_all(engine)
     init_db()

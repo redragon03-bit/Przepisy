@@ -1,11 +1,18 @@
 """Nazwy składników: normalizacja i zapis do bazy."""
 
+import json
+import logging
+import os
 import re
+import threading
 
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..database import fold
 from ..models import Ingredient, RecipeIngredient, ShoppingItem
+
+log = logging.getLogger(__name__)
 
 
 def normalize_name(name: str) -> str:
@@ -152,6 +159,60 @@ def split_different(group: list[str]) -> list[list[str]]:
         else:
             part.append(name)
     return [p for p in parts if len(p) > 1]
+
+
+# Pary nazw, które Darek oznaczył w Porządkach jako różne produkty („To różne produkty”).
+# Plik w katalogu danych (jak appearance.json): bez zmiany schematu bazy, trafia do kopii dodatku.
+def _different_file():
+    return get_settings().data_dir / "rozne_skladniki.json"
+
+
+def different_pairs() -> set[frozenset[str]]:
+    try:
+        pairs = json.loads(_different_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {frozenset(p) for p in pairs if isinstance(p, list) and len(p) == 2}
+
+
+_different_lock = threading.Lock()
+
+
+def mark_different(names: list[str]) -> None:
+    """Zapamiętuje, że każda para z `names` to różne produkty. Błąd zapisu zgłasza wyjątkiem
+    (OSError), żeby aplikacja nie udawała, że zapamiętała wybór."""
+    unique = [n for n in dict.fromkeys(names) if n]
+    with _different_lock:  # dwa szybkie stuknięcia nie nadpiszą sobie nawzajem pliku
+        pairs = different_pairs()
+        pairs |= {frozenset((a, b)) for i, a in enumerate(unique) for b in unique[i + 1:]}
+        data = sorted(sorted(p) for p in pairs)
+        target = _different_file()
+        # Zapis przez plik tymczasowy: równoległy odczyt nie trafi na pół zapisany plik
+        temp = target.with_suffix(".tmp")
+        temp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(temp, target)
+
+
+def split_marked_different(groups: list[list[str]]) -> list[list[str]]:
+    """Rozdziela grupy podobnych nazw tak, żeby oznaczone jako różne nie były razem.
+    Nazwa trafia do podgrupy z inną formą tego samego wyrazu („bataty” do „batat”), a gdy
+    takiej nie ma - do najmniejszej (synonim „kartofel” do samotnego „ziemniaka”, a nie do
+    gotowej grupy odmian innego słowa)."""
+    pairs = different_pairs()
+    if not pairs:
+        return groups
+    result: list[list[str]] = []
+    for group in groups:
+        parts: list[list[str]] = []
+        for name in group:
+            allowed = [p for p in parts if all(frozenset((name, o)) not in pairs for o in p)]
+            best = max(allowed, key=lambda p: (sum(similar(name, o) for o in p), -len(p)), default=None)
+            if best is None:
+                parts.append([name])
+            else:
+                best.append(name)
+        result += [p for p in parts if len(p) > 1]
+    return result
 
 
 def merge_ingredients(db: Session, keep: Ingredient, others: list[Ingredient]) -> None:

@@ -50,7 +50,12 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
     }
   };
 
-  const skip = (group: DuplicateGroup) => setDuplicates((list) => list && list.filter((g) => g !== group));
+  const skip = async (group: DuplicateGroup) => {
+    // Zapisujemy na serwerze - bez tego ta sama para wracała przy każdym wyszukiwaniu
+    if (await run(() => api.markIngredientsDifferent([group.keep, ...group.others]).then(() => true))) {
+      setDuplicates((list) => list && list.filter((g) => g !== group));
+    }
+  };
 
   // Postęp poprawiania zdjęć odświeżamy co kilka sekund, dopóki trwa
   const upgrading = upgrade?.running ?? false;
@@ -125,7 +130,7 @@ export default function CleanupSection({ auth }: { auth: AuthStatus }) {
             wybierz nazwę, która zostanie, i stuknij „Połącz”.
           </p>
           {duplicates.map((g) => (
-            <DuplicateCard key={g.keep} group={g} onMerge={(keep, others) => merge(g, keep, others)} onSkip={() => skip(g)} />
+            <DuplicateCard key={[g.keep, ...g.others].join("\n")} group={g} onMerge={(keep, others) => merge(g, keep, others)} onSkip={() => skip(g)} />
           ))}
         </>
       )}
@@ -221,10 +226,17 @@ function DuplicateCard({
   onSkip,
 }: {
   group: DuplicateGroup;
-  onMerge: (keep: string, others: string[]) => void;
-  onSkip: () => void;
+  onMerge: (keep: string, others: string[]) => Promise<void>;
+  onSkip: () => Promise<void>;
 }) {
   const names = [group.keep, ...group.others];
+  // Zapis trwa: oba przyciski zablokowane, żeby nie połączyć i nie oznaczyć jako różne naraz
+  const [busy, setBusy] = useState(false);
+  const act = async (send: () => Promise<void>) => {
+    setBusy(true);
+    await send();
+    setBusy(false);
+  };
   const [picked, setPicked] = useState(() => new Set(names));
   const [keep, setKeep] = useState(group.keep);
   const chosen = names.filter((n) => picked.has(n));
@@ -261,10 +273,14 @@ function DuplicateCard({
         <p className="muted small">Zaznacz co najmniej dwie nazwy tego samego produktu.</p>
       )}
       <div className="duplicate-actions">
-        <button type="button" disabled={chosen.length < 2} onClick={() => onMerge(target, chosen.filter((n) => n !== target))}>
+        <button
+          type="button"
+          disabled={busy || chosen.length < 2}
+          onClick={() => act(() => onMerge(target, chosen.filter((n) => n !== target)))}
+        >
           Połącz {chosen.length >= 2 ? `(${chosen.length})` : ""}
         </button>
-        <button type="button" onClick={onSkip}>
+        <button type="button" disabled={busy} onClick={() => act(onSkip)}>
           To różne produkty
         </button>
       </div>
