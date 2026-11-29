@@ -5,7 +5,7 @@ To nie są tabele bazy (te są w models.py) - to "umowa" z frontendem.
 
 import re
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel as PydanticModel
 from pydantic import ConfigDict, Field, field_validator
@@ -538,7 +538,7 @@ class MergeIn(BaseModel):
 
 class DifferentIn(BaseModel):
     # Nazwy z karty „Znajdź podwójne składniki”, które Darek uznał za różne produkty
-    names: list[str] = Field(min_length=2, max_length=20)
+    names: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=2, max_length=100)
 
 
 class PromotionOut(BaseModel):

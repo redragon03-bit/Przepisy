@@ -8,15 +8,18 @@ manual: `hc --skill`). Raporty trafiają do `C:/Users/dariu/AppData/Local/Temp/p
 (najpierw `mkdir -p` tego folderu i usuń stare raporty).
 
 **Kiedy który recenzent:** `agy` (punkt 1) zawsze. Copilota (punkt 2) uruchamiaj tylko przy
-większych zmianach: powyżej ok. 100 zmienionych linii (`git diff --stat` względem `main`)
-albo przy zmianach bezpieczeństwa i hooków (`.claude/hooks/`, `.claude/settings.json`,
-logowanie, hasła, tokeny, uprawnienia). Przy drobnych zmianach wystarczy `agy`, a w
-podsumowaniu napisz, że Copilot nie był potrzebny.
+większych zmianach: powyżej ok. 150 zmienionych linii kodu aplikacji albo przy zmianach
+bezpieczeństwa i hooków (`.claude/hooks/`, `.claude/settings.json`, logowanie, hasła,
+tokeny, uprawnienia; te zawsze, bez względu na rozmiar). Linie kodu aplikacji liczysz
+względem `main` tylko w `backend/app` i `frontend/src`, bez testów, `api-types.ts` i
+`CHANGELOG`, np. `git diff --shortstat main...HEAD -- backend/app frontend/src ':!frontend/src/api-types.ts'`
+(dodane plus usunięte). Przy drobnych zmianach wystarczy `agy`, a w podsumowaniu napisz,
+że Copilot nie był potrzebny.
 
 1. **Przegląd w Antigravity (`agy`, Gemini).** Model: przy drobnych zmianach domyślny
    (Gemini 4 Hydrogen High, bez `--model`). Tylko przy trudnych zmianach, czyli tych, przy
-   których uruchamiasz też Copilota (ponad ok. 100 linii, bezpieczeństwo, hooki, logowanie,
-   hasła, tokeny, uprawnienia), dodaj `--model gemini-4-hydrogen-xhigh` przed `-i`. Gdy w
+   których uruchamiasz też Copilota (ponad ok. 150 linii kodu aplikacji, bezpieczeństwo,
+   hooki, logowanie, hasła, tokeny, uprawnienia), dodaj `--model gemini-4-hydrogen-xhigh` przed `-i`. Gdy w
    `agy models` pojawi się mocniejszy model (np. Neon), zapytaj Darka, czy go używać.
    Uruchom go w nowym terminalu w tle:
    ```sh
@@ -88,7 +91,7 @@ przez `hc` jak w „Praca zespołowa”.
 | komplet kontroli z CI przed PR | `straznik-weryfikacji` | subagent |
 | coś nie działa między aplikacją a HA | `diagnosta-ha` | subagent (tylko narzędzia HA do odczytu) |
 | każda zmiana kodu | `agy` | `hc` (`review-agy`) |
-| zmiana ponad ok. 100 linii, bezpieczeństwo albo hooki | Copilot | `hc` (`review-copilot`) |
+| zmiana ponad ok. 150 linii kodu aplikacji, bezpieczeństwo albo hooki | Copilot | `hc` (`review-copilot`) |
 | scalenie PR i aktualizacja dodatku | Ty, skill `wydanie-dodatku` | **tylko po zgodzie Darka** |
 
 **Uruchamianie roli przez `hc`:**

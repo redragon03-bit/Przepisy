@@ -1,7 +1,8 @@
 """0.29.1: „To różne produkty” zapamiętuje wybór - te nazwy nie wracają w „Znajdź podwójne składniki”."""
 
+from app.routers import ingredients as ingredients_router
 from app.services import ai
-from app.services.ingredients import split_marked_different
+from app.services.ingredients import mark_different, split_marked_different
 from tests.test_api import make_recipe
 
 
@@ -35,10 +36,31 @@ def test_marked_pair_does_not_hide_the_rest_of_group(client, monkeypatch):
     assert any({"ziemniak", "kartofel"} <= {g["keep"], *g["others"]} for g in groups)
 
 
-def test_split_marked_different():
+def test_split_marked_different(client):
     pairs_groups = [["a", "b", "c"], ["x", "y"]]
     assert split_marked_different(pairs_groups) == pairs_groups  # bez zapisanych par bez zmian
 
 
+def test_split_puts_synonym_with_its_product(client):
+    mark_different(["ziemniak", "batat"])
+    # „kartofel” to ten sam produkt co „ziemniak”, więc trafia do niego, a nie do batatów
+    assert split_marked_different([["batat", "bataty", "ziemniak", "kartofel"]]) == [
+        ["batat", "bataty"],
+        ["ziemniak", "kartofel"],
+    ]
+
+
+def test_write_error_is_reported(client, monkeypatch):
+    def broken(names):
+        raise OSError("dysk pełny")
+
+    monkeypatch.setattr(ingredients_router, "mark_different", broken)
+    response = client.post("/api/ingredients/different", json={"names": ["makaron", "mąka"]})
+    assert response.status_code == 500
+
+
 def test_different_needs_two_names(client):
     assert client.post("/api/ingredients/different", json={"names": ["makaron"]}).status_code == 422
+    assert client.post("/api/ingredients/different", json={"names": ["", "makaron"]}).status_code == 422
+    # Ta sama nazwa po normalizacji nie tworzy pary
+    assert client.post("/api/ingredients/different", json={"names": ["makaron", " Makaron "]}).status_code == 204

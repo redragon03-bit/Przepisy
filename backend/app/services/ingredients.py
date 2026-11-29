@@ -2,7 +2,9 @@
 
 import json
 import logging
+import os
 import re
+import threading
 
 from sqlalchemy.orm import Session
 
@@ -173,20 +175,29 @@ def different_pairs() -> set[frozenset[str]]:
     return {frozenset(p) for p in pairs if isinstance(p, list) and len(p) == 2}
 
 
+_different_lock = threading.Lock()
+
+
 def mark_different(names: list[str]) -> None:
-    """Zapamiętuje, że każda para z `names` to różne produkty."""
-    pairs = different_pairs()
-    unique = list(dict.fromkeys(names))
-    pairs |= {frozenset((a, b)) for i, a in enumerate(unique) for b in unique[i + 1:]}
-    data = sorted(sorted(p) for p in pairs)
-    try:
-        _different_file().write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    except OSError:
-        log.warning("Nie zapisałem różnych składników do %s", _different_file())
+    """Zapamiętuje, że każda para z `names` to różne produkty. Błąd zapisu zgłasza wyjątkiem
+    (OSError), żeby aplikacja nie udawała, że zapamiętała wybór."""
+    unique = [n for n in dict.fromkeys(names) if n]
+    with _different_lock:  # dwa szybkie stuknięcia nie nadpiszą sobie nawzajem pliku
+        pairs = different_pairs()
+        pairs |= {frozenset((a, b)) for i, a in enumerate(unique) for b in unique[i + 1:]}
+        data = sorted(sorted(p) for p in pairs)
+        target = _different_file()
+        # Zapis przez plik tymczasowy: równoległy odczyt nie trafi na pół zapisany plik
+        temp = target.with_suffix(".tmp")
+        temp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(temp, target)
 
 
 def split_marked_different(groups: list[list[str]]) -> list[list[str]]:
-    """Rozdziela grupy podobnych nazw tak, żeby oznaczone jako różne nie były razem."""
+    """Rozdziela grupy podobnych nazw tak, żeby oznaczone jako różne nie były razem.
+    Nazwa trafia do podgrupy z inną formą tego samego wyrazu („bataty” do „batat”), a gdy
+    takiej nie ma - do najmniejszej (synonim „kartofel” do samotnego „ziemniaka”, a nie do
+    gotowej grupy odmian innego słowa)."""
     pairs = different_pairs()
     if not pairs:
         return groups
@@ -194,11 +205,12 @@ def split_marked_different(groups: list[list[str]]) -> list[list[str]]:
     for group in groups:
         parts: list[list[str]] = []
         for name in group:
-            part = next((p for p in parts if all(frozenset((name, o)) not in pairs for o in p)), None)
-            if part is None:
+            allowed = [p for p in parts if all(frozenset((name, o)) not in pairs for o in p)]
+            best = max(allowed, key=lambda p: (sum(similar(name, o) for o in p), -len(p)), default=None)
+            if best is None:
                 parts.append([name])
             else:
-                part.append(name)
+                best.append(name)
         result += [p for p in parts if len(p) > 1]
     return result
 

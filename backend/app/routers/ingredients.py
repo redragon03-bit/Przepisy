@@ -128,7 +128,10 @@ def find_duplicates(db: Session = Depends(get_db)):
 @router.post("/ingredients/different", status_code=204, dependencies=[Depends(require_owner)])
 def different(data: DifferentIn):
     """„To różne produkty”: zapamiętuje, żeby tych nazw nie proponować już do połączenia."""
-    mark_different([normalize_name(n) for n in data.names])
+    try:
+        mark_different([normalize_name(n) for n in data.names])
+    except OSError as exc:
+        raise HTTPException(500, "Nie udało się zapamiętać wyboru - spróbuj jeszcze raz") from exc
 
 
 @router.post("/ingredients/merge", status_code=204, dependencies=[Depends(require_owner)])
