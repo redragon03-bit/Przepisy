@@ -163,6 +163,10 @@ export interface CookRequest {
   max_missing?: number;
 }
 
+export interface DifferentIn {
+  names: string[];
+}
+
 export interface DuplicateGroup {
   // Nazwa, która zostanie (najczęściej używana)
   keep: string;

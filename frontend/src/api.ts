@@ -220,6 +220,8 @@ export const api = {
   // Ten sam produkt zapisany na kilka sposobów ("pomidor", "pomidory") i ich łączenie
   findDuplicateIngredients: () => request<DuplicateGroup[]>("GET", "/api/ingredients/duplicates"),
   mergeIngredients: (keep: string, others: string[]) => request<void>("POST", "/api/ingredients/merge", { keep, others }),
+  // „To różne produkty”: serwer zapamiętuje, żeby tych nazw nie proponować już razem
+  markIngredientsDifferent: (names: string[]) => request<void>("POST", "/api/ingredients/different", { names }),
   addStaple: (name: string) => request<Ingredient>("POST", "/api/ingredients/staples", { name }),
   whatCanICook: (ingredients: string[], maxMissing: number) =>
     request<CookMatch[]>("POST", "/api/cook", { ingredients, max_missing: maxMissing }),
