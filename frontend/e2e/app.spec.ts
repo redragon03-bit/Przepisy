@@ -1625,3 +1625,68 @@ test("porządki: długie napisy w przyciskach zawijają się, nie wyjeżdżają 
   expect(overflowing).toEqual([]);
   await page.screenshot({ path: "test-results/porzadki-przyciski.png" });
 });
+
+test("porządki: rozmazane zdjęcia bez większej wersji - lista z wyborem podobnego zdjęcia", async ({ page }) => {
+  const pixel = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'><rect width='40' height='30' fill='%23c84'/></svg>";
+  let status = {
+    running: false,
+    done: 0,
+    improved: 0,
+    total: 0,
+    low_res: 2,
+    unchecked: 0,
+    left: [
+      { id: 101, title: "Pierogi ruskie z cebulką i bardzo długim tytułem, który musi się zawinąć", thumb_url: null },
+      { id: 102, title: "Zupa krem z dyni", thumb_url: null },
+    ],
+  };
+  let upgradeStarted = false;
+  await page.route("**/api/recipes/image-upgrade", (route) => {
+    if (route.request().method() === "POST") upgradeStarted = true;
+    route.fulfill({ json: status });
+  });
+  await page.route("**/api/recipes/*/image-candidates", (route) => route.fulfill({ json: [pixel, pixel + "#2"] }));
+  await page.route("**/api/recipes/102/keep-image", (route) => {
+    status = { ...status, low_res: status.low_res - 1, left: status.left.filter((r) => r.id !== 102) };
+    route.fulfill({ json: status });
+  });
+  await login(page);
+  await page.goto("/ustawienia/porzadki");
+
+  // Wszystko już sprawdzone: zamiast przycisku, który powtarzałby to samo, jest lista przepisów
+  await expect(page.getByText(/Rozmazane zdjęcia \(2\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Popraw rozmazane zdjęcia/ })).toHaveCount(0);
+  const row = page.getByRole("button", { name: /Pierogi ruskie/ });
+  // Długi tytuł zawija się: wiersz mieści się w karcie i tekst nie wychodzi poza wiersz
+  const fits = await row.evaluate((el) => {
+    const card = el.closest("section.box")!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return el.scrollWidth <= el.clientWidth + 1 && box.left >= card.left - 1 && box.right <= card.right + 1;
+  });
+  expect(fits).toBe(true);
+
+  // Stuknięcie w przepis pokazuje podobne zdjęcia z internetu do wyboru
+  await row.click();
+  await expect(page.locator(".low-res-list .candidates img")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /Pokaż inne/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/porzadki-rozmazane-lista.png" });
+
+  // Wybór zdjęcia zapisuje je raz (podwójne stuknięcie nie wysyła drugiego) i przepis znika z listy
+  let saves = 0;
+  await page.route("**/api/recipes/101/image-from-url", async (route) => {
+    saves += 1;
+    await new Promise((r) => setTimeout(r, 300));
+    status = { ...status, low_res: status.low_res - 1, left: status.left.filter((r) => r.id !== 101) };
+    route.fulfill({ json: { id: 101, title: "Pierogi ruskie" } });
+  });
+  await page.locator(".low-res-list .candidates button").first().dblclick();
+  await expect(page.getByRole("button", { name: /Pierogi ruskie/ })).toHaveCount(0);
+  expect(saves).toBe(1);
+
+  // „Zostaw obecne zdjęcie” chowa drugi przepis z listy, a po nim wraca zwykły przycisk
+  await page.getByRole("button", { name: /Zupa krem z dyni/ }).click();
+  await page.getByRole("button", { name: "Zostaw obecne zdjęcie" }).click();
+  await expect(page.getByRole("button", { name: /Zupa krem z dyni/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Popraw rozmazane zdjęcia \(0\)/ })).toBeDisabled();
+  expect(upgradeStarted).toBe(false);
+});

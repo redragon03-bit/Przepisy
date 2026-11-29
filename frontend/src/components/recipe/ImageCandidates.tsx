@@ -6,7 +6,8 @@ import { useToast } from "../../lib/toast";
 // Gdy żadne nie pasuje: "Pokaż inne" szuka kolejnych (bez już pokazanych),
 // a "Własne zdjęcie" pozwala wgrać zdjęcie z telefonu.
 export default function ImageCandidates({ recipe, urls, onPicked, onClose }: {
-  recipe: Recipe;
+  // Wystarczy numer przepisu (używane też w Porządkach, gdzie nie ma całego przepisu)
+  recipe: Pick<Recipe, "id">;
   urls: string[];
   onPicked: (r: Recipe) => void;
   onClose: () => void;
@@ -16,12 +17,20 @@ export default function ImageCandidates({ recipe, urls, onPicked, onClose }: {
   const seen = useRef<string[]>(urls);
   const round = useRef(0);
   const [searching, setSearching] = useState(false);
+  // Zapis trwa: blokujemy przyciski, żeby podwójne stuknięcie nie wysłało dwóch zdjęć
+  const [saving, setSaving] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
+  const busy = searching || saving;
 
-  const pick = async (url: string) => {
-    const saved = await run(() => api.setImageFromUrl(recipe.id, url));
+  const save = async (send: () => Promise<Recipe>) => {
+    if (saving) return;
+    setSaving(true);
+    const saved = await run(send);
+    setSaving(false);
     if (saved) onPicked(saved);
   };
+
+  const pick = (url: string) => save(() => api.setImageFromUrl(recipe.id, url));
 
   const more = async () => {
     setSearching(true);
@@ -37,28 +46,32 @@ export default function ImageCandidates({ recipe, urls, onPicked, onClose }: {
     setShown(found);
   };
 
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    const saved = await run(() => api.uploadRecipeImage(recipe.id, file));
-    if (saved) onPicked(saved);
+  const upload = (file: File | undefined) => {
+    if (file) save(() => api.uploadRecipeImage(recipe.id, file));
   };
 
   return (
     <section className="box image-candidates">
-      <p className="small muted">Stuknij zdjęcie, które pasuje:</p>
-      <div className={searching ? "candidates loading" : "candidates"}>
-        {shown.map((url) => (
-          <button key={url} type="button" disabled={searching} onClick={() => pick(url)}>
-            <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" />
-          </button>
-        ))}
-      </div>
-      <p className="small muted">Żadne nie pasuje?</p>
+      {shown.length > 0 ? (
+        <>
+          <p className="small muted">Stuknij zdjęcie, które pasuje:</p>
+          <div className={busy ? "candidates loading" : "candidates"}>
+            {shown.map((url) => (
+              <button key={url} type="button" disabled={busy} onClick={() => pick(url)}>
+                <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              </button>
+            ))}
+          </div>
+          <p className="small muted">Żadne nie pasuje?</p>
+        </>
+      ) : (
+        <p className="small muted">Nie znalazłem podpowiedzi. Poszukaj innych albo wgraj własne zdjęcie.</p>
+      )}
       <div className="candidates-actions">
-        <button type="button" className="button small" disabled={searching} onClick={more}>
+        <button type="button" className="button small" disabled={busy} onClick={more}>
           {searching ? "Szukam innych…" : "🔄 Pokaż inne"}
         </button>
-        <button type="button" className="button small" disabled={searching} onClick={() => photoInput.current?.click()}>
+        <button type="button" className="button small" disabled={busy} onClick={() => photoInput.current?.click()}>
           📷 Własne zdjęcie
         </button>
         <button type="button" className="link small" onClick={onClose}>

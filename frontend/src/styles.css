@@ -1116,6 +1116,59 @@ span.drag-handle:not(.step-number) {
   display: block;
 }
 
+/* Porządki: przepisy z rozmazanym zdjęciem bez większej wersji na stronie źródłowej */
+.low-res-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  /* minmax(0, ...) - długi tytuł nie poszerzy listy poza kartę */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* „Zostaw obecne zdjęcie”: pełny obszar do stuknięcia, równo z krawędzią */
+.low-res-list button.link {
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+.low-res-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--hit);
+  padding: 6px 12px 6px 6px;
+  text-align: left;
+  white-space: normal;
+  border-radius: 14px;
+}
+
+.low-res-row img,
+.low-res-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.low-res-row > span:last-child {
+  flex: none;
+}
+
+.low-res-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.low-res-list .image-candidates {
+  margin-top: 8px;
+}
+
 /* Czat z asystentem */
 .chat {
   display: flex;
