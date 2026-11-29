@@ -17,6 +17,8 @@ bez podbicia wersji.
    (0.8.4 i 0.8.5) albo kolidowały. Weź numer wyższy niż każdy zajęty.
 3. Schemat: `0.MINOR.PATCH`. Poprawka błędu = PATCH. Nowe funkcje (np. cała sekcja z analizy) = MINOR.
 4. Zmień tylko linię `version: "X.Y.Z"` (cudzysłowy zostają - job `docker` wycina numer po `"`).
+5. Na górze `ha-addon/CHANGELOG.md` dopisz sekcję `## X.Y.Z` z 1-3 punktami, co Dariusz zobaczy
+   w aplikacji. HA pokazuje ten plik jako listę „Zmiany” na karcie aktualizacji dodatku.
 
 ## 2. Przed pushem
 
@@ -46,7 +48,11 @@ Scalasz PR i aktualizujesz dodatek tylko po zgodzie Dariusza. Zapytaj wprost:
      Przepisy → Aktualizuj, **po** zakończeniu budowania obrazu.
 3. Sprawdź log: `ha_get_logs` z `source=supervisor` dla dodatku. Szukaj startu uvicorn
    i błędów importu. Potem `<adres-aplikacji>/api/health` (adres w prywatnym repo `home-assistant-bibice`).
-4. Aplikacja na telefonie sama przechodzi na nową wersję (od 0.8.2) - nie trzeba
+4. Odśwież kartę aktualizacji w HA: `ha_call_service` `homeassistant.update_entity` dla
+   `update.przepisy_update`, potem `ha_get_state` i sprawdź, że `installed_version` =
+   `latest_version`. Bez tego karta potrafi pokazywać starą wersję, a „Aktualizuj” kończy się
+   błędem „No update available”.
+5. Aplikacja na telefonie sama przechodzi na nową wersję (od 0.8.2) - nie trzeba
    prosić o usuwanie ikony z ekranu.
 
 ## 5. Zapisz w pamięci projektu
