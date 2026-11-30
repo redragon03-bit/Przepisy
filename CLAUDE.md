@@ -42,14 +42,19 @@ manual: `hc --skill`). Raporty trafiają do `C:/Users/dariu/AppData/Local/Temp/p
 (najpierw `mkdir -p` tego folderu i usuń stare raporty).
 
 **Widoczność w Herdr.** Każdy terminal, który uruchamiasz przez `hc run` (recenzenci, role,
-`autor-agy-*`), ma być widoczny w aplikacji Herdr Darka. Gdy działasz w terminalu Herdr
-(zmienna `HC_TERMINAL_ID` jest ustawiona), nic nie dodajesz: `hc run` sam podpina go pod Twoje
-biurko. Gdy jej nie ma (np. terminal VS Code), dopisz do `hc run` dwie etykiety:
-`--label herdr.space=<id> --label herdr.tab=tbagenci`. `<id>` bierzesz tak: w `hc ls` znajdź
-terminal, którego `where` zaczyna się od `Przepisy /`, i z `hc get <adres>` przepisz
-`labels.herdr.space`. Gdy takiego terminala nie ma, użyj `herdr.space=spprzepisy` (Herdr utworzy
-nową przestrzeń). Terminal, który już działa bez etykiet, dopniesz przez
-`hc label <adres> herdr.space=<id> herdr.tab=tbagenci`.
+`autor-agy-*`), ma być widoczny w aplikacji Herdr Darka. Sprawdź `[ -n "$HC_TERMINAL_ID" ]`
+(nie przez `env` ani `set`, te blokuje strażnik).
+- Zmienna jest (działasz w terminalu Herdr): nic nie dodajesz, `hc run` sam podpina agenta pod
+  Twoje biurko.
+- Zmiennej nie ma (np. terminal VS Code): dopisz do `hc run` przed nazwą programu (`agy`,
+  `copilot`, `claude`), np. zaraz po `--cwd`, dwie etykiety:
+  `--label herdr.space=<id> --label herdr.tab=tbagenci`. `<id>` bierzesz tak: w `hc ls` znajdź
+  dowolny terminal, którego pole `where` zaczyna się od `Przepisy /`, i z `hc get <adres>`
+  przepisz `labels.herdr.space`. Gdy takiego terminala nie ma, użyj `herdr.space=spprzepisy` (Herdr
+  utworzy nową przestrzeń). Agent nie jest wtedy Twoim dzieckiem, więc zamiast
+  `hc wait --children ...` czekasz przez `hc wait <nazwa>`.
+- Swój terminal, który już działa bez etykiet, dopniesz przez
+  `hc label <adres> herdr.space=<id> herdr.tab=tbagenci`. Cudzych terminali nie przepinasz.
 
 **Kiedy który recenzent:** `agy` (punkt 1) zawsze, poza zmianą, którą sam napisał
 („Rotacja autora”). Copilota (punkt 2) uruchamiaj tylko przy
