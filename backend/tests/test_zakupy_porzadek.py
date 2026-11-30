@@ -96,3 +96,51 @@ def test_powtorzenie_usuwane_tez_w_home_assistant(client, monkeypatch):
     assert sorted(lista(client)) == [("Mleko", True), ("Pomelo", False), ("mleko", False)]
     # Jedno z dwóch „Pomelo” znika też z listy w HA
     assert zmiany == [("Pomelo", "remove")]
+
+
+def test_zdrobnienie_i_dopisek_to_inny_produkt(client):
+    odhacz(client, dodaj(client, "oliwki"))
+    odhacz(client, dodaj(client, "wino (białe)"))
+    dodaj(client, "oliwa")
+    dodaj(client, "wino (czerwone)")
+    assert sorted(lista(client)) == [("oliwa", False), ("oliwki", True), ("wino (białe)", True),
+                                     ("wino (czerwone)", False)]
+
+
+def test_promocja_zdejmuje_z_kupionych(client, monkeypatch):
+    from tests.test_release_090 import with_promos
+
+    with_promos(client, monkeypatch)
+    odhacz(client, dodaj(client, "masło"))
+    maslo = next(p for p in client.get("/api/promotions").json() if p["ingredient"] == "masło")
+    assert client.post(f"/api/promotions/{maslo['id']}/shopping").status_code == 201
+    assert lista(client) == [("Masło ekstra Polmlek (Biedronka 2,49 zł)", False)]
+
+
+def test_zmiana_nazwy_na_kupiony_produkt(client):
+    odhacz(client, dodaj(client, "kefir"))
+    jogurt = dodaj(client, "jogurt")
+    assert client.patch(f"/api/shopping/{jogurt['id']}", json={"text": "Kefir"}).status_code == 200
+    assert lista(client) == [("Kefir", False)]
+
+
+def test_polaczona_przejmuje_wpis_w_ha_i_nazwe(client, monkeypatch):
+    zmiany = []
+    monkeypatch.setattr(shopping, "update_in_home_assistant", lambda changes: zmiany.extend(changes))
+    with SessionLocal() as db:
+        db.add_all([ShoppingItem(text="Pomelo"), ShoppingItem(text="pomelo", ha_text="pomelo", name="pomelo")])
+        db.commit()
+    assert lista(client) == [("Pomelo", False)]
+    assert zmiany == []  # wpis w HA został - teraz należy do pozycji, która została
+    with SessionLocal() as db:
+        zostala = db.query(ShoppingItem).one()
+        assert (zostala.ha_text, zostala.name) == ("pomelo", "pomelo")
+
+
+def test_dopisane_drugi_raz_tez_zdejmuje_z_kupionych(client):
+    # Na liście już było „mleko” do kupienia i „mleko” w Kupione; dopisane jeszcze raz
+    with SessionLocal() as db:
+        db.add_all([ShoppingItem(text="mleko", checked=True), ShoppingItem(text="mleko")])
+        db.commit()
+    dodaj(client, "mleko")
+    assert lista(client) == [("mleko", False)]

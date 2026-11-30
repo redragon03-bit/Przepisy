@@ -41,6 +41,9 @@ export function queueChange(change: Change) {
 let flushing: Promise<boolean> | null = null;
 // Numery nadane przez serwer pozycjom dodanym bez internetu (ujemny numer tymczasowy -> prawdziwy)
 const realIds = new Map<number, number>();
+// Dopisane, które serwer połączył z pozycją już będącą na liście (ten sam tekst). Usunięcie
+// takiej kopii nie może skasować tamtej pozycji.
+const mergedIds = new Set<number>();
 
 // Wysyła zmiany z kolejki po kolei. Zwraca false, gdy nie ma połączenia (reszta czeka).
 export function sendChanges(): Promise<boolean> {
@@ -53,10 +56,17 @@ export function sendChanges(): Promise<boolean> {
 
 async function send(): Promise<boolean> {
   // Kolejkę czytamy na nowo przy każdej zmianie - w trakcie wysyłania mogą dojść kolejne
+  // Pozycje, które serwer już miał - po nich poznajemy połączenie z istniejącą
+  const known = new Set((cachedItems() ?? []).filter((i) => i.id > 0).map((i) => i.id));
   for (let change = pendingChanges()[0]; change; change = pendingChanges()[0]) {
     try {
       if (change.op === "add") {
-        realIds.set(change.id, (await api.addShoppingItem(change.text)).id);
+        const saved = await api.addShoppingItem(change.text);
+        realIds.set(change.id, saved.id);
+        if (known.has(saved.id)) mergedIds.add(change.id);
+        known.add(saved.id);
+      } else if (change.op === "delete" && mergedIds.has(change.id)) {
+        // Usunięta kopia, której na serwerze już nie ma - tamtą pozycję zostawiamy
       } else if (change.op !== "clear") {
         const id = realIds.get(change.id) ?? change.id;
         // Ujemny numer = pozycja, której dodanie się nie udało - nie ma czego zmieniać

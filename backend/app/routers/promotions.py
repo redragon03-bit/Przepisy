@@ -5,6 +5,7 @@ import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
 from ..auth import CurrentUser, current_user, require_auth
@@ -201,11 +202,15 @@ def add_to_shopping(promo_id: int, db: Session = Depends(get_db), user: CurrentU
         raise HTTPException(404, "Ta promocja już się skończyła")
     # Pieluchy czy płyn do naczyń nie mają składnika - wtedy na liście jest nazwa produktu
     name = promo.ingredient or promo.name.lower()[:200]
+    last = db.query(func.max(ShoppingItem.id)).scalar() or 0
     item = ShoppingItem(name=name, text=f"{promo.name} ({promotions.label(promo)})"[:500], user_id=user.id)
     db.add(item)
     # Dopisane do listy = nie ma tego w domu
     shopping.not_bought(db, [item], user)
+    # Porządek listy: ten produkt znika z "Kupione" (jak przy każdym dopisaniu)
+    _removed, ha_changes = shopping.tidy(db, user, added_after=last)
     db.commit()
+    shopping.update_in_home_assistant(ha_changes)
     return shopping_out(item, [promo])
 
 

@@ -20,7 +20,7 @@ from . import kitchen
 from .aisles import OTHER, aisle
 from .ingredients import find_ingredient, product_name, similar
 from .kitchen import OWNER
-from .matching import in_stock
+from .matching import in_stock, same_product
 
 log = logging.getLogger(__name__)
 
@@ -272,30 +272,43 @@ def send_to_home_assistant(items: list[ShoppingItem]) -> None:
         raise ShoppingError("Nie udało się połączyć z Home Assistant.") from exc
 
 
-def _product(item: ShoppingItem) -> str:
-    return item.name or product_name(item.text)
-
-
 def _same_text(item: ShoppingItem) -> str:
     """Tekst do porównania: bez wielkości liter, ogonków i podwójnych spacji ("Pomelo  żółte" = "pomelo zolte")."""
     return " ".join(fold(item.text).split())
 
 
-def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None) -> int:
-    """Porządkuje listę po każdej zmianie (dopisanie ręcznie, z przepisu, z planu, z HA, odhaczenie).
+def _label(item: ShoppingItem) -> str:
+    """Produkt pozycji: nazwa składnika (z przepisu albo promocji, bez ceny i sklepu) albo tekst."""
+    return item.name or item.text
 
+
+def _absorb(keep: ShoppingItem, dropped: ShoppingItem) -> None:
+    """Pozycja, która zostaje, przejmuje od usuwanej przepisy, nazwę składnika i wpis w HA."""
+    for title in filter(None, dropped.recipes.split(", ")):
+        if title not in keep.recipes.split(", "):
+            keep.recipes = f"{keep.recipes}, {title}" if keep.recipes else title
+    keep.name = keep.name or dropped.name
+    if not keep.ha_text and dropped.ha_text:
+        keep.ha_text = dropped.ha_text
+
+
+def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None) -> tuple[int, list[tuple[str, str]]]:
+    """Porządkuje listę po każdej zmianie (dopisanie ręcznie, z przepisu, planu, promocji, HA, odhaczenie).
+
+    - Dwie pozycje do kupienia o tym samym tekście łączą się w jedną (starsza zostaje i przejmuje
+      przepisy, nazwę i wpis w HA). Tylko bez ilości z przepisu: dwa razy "200 g mąki" z przepisów
+      to 400 g, nie powtórzenie.
     - Produkt właśnie dopisany do kupienia (pozycje o numerze większym niż `added_after`) znika
       z "Kupione" - nie ma go już w domu. Bez `added_after` (odczyt, odhaczenie) ta reguła nie
       działa: wcześniej dopisany podobny produkt nie może skasować świeżo odhaczonego.
-    - Dwie pozycje do kupienia o tym samym tekście łączą się w jedną (starsza zostaje). Tylko bez
-      ilości z przepisu: dwa razy "200 g mąki" z przepisów to 400 g, nie powtórzenie.
     - Ten sam produkt kupiony dwa razy - zostaje jedna, ostatnio odhaczona pozycja w "Kupione".
-    Pozycje tylko podobne ("2 pomidory" i "pomidory") zostają; ekran proponuje "Połącz".
-    Zwraca liczbę usuniętych powtórzeń. Nie zapisuje sesji.
+    Produkty porównuje matching.same_product (ostrzej niż podpowiedź "Połącz" na ekranie).
+    Zwraca (liczba usuniętych, zmiany dla HA). Nie zapisuje sesji: zmiany w HA wyślij po commit.
     """
     db.flush()
     items = (db.query(ShoppingItem).filter(owned(ShoppingItem.user_id, user))
              .order_by(ShoppingItem.id).all())
+    fresh = {i.id for i in items if added_after is not None and i.id > added_after}
     to_buy = [i for i in items if not i.checked]
     bought_items = [i for i in items if i.checked]
     duplicates: list[ShoppingItem] = []
@@ -303,30 +316,29 @@ def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None)
 
     first_by_text: dict[str, ShoppingItem] = {}
     for item in to_buy:
-        # Ilości z przepisów ("200 g mąki" dwa razy = 400 g) to nie powtórzenie - łączy je add_recipe
         if item.amount is not None:
             continue
         keep = first_by_text.setdefault(_same_text(item), item)
         if keep is item:
             continue
-        for title in filter(None, item.recipes.split(", ")):
-            if title not in keep.recipes.split(", "):
-                keep.recipes = f"{keep.recipes}, {title}" if keep.recipes else title
+        had_ha = bool(keep.ha_text)
+        _absorb(keep, item)
         duplicates.append(item)
-        # Dwie takie same pozycje w HA: jedną usuwamy, druga zostaje razem z tą w aplikacji
-        if item.ha_text:
+        # Świeżo dopisane powtórzenie liczy się jak dopisanie tej, która została
+        if item.id in fresh:
+            fresh.add(keep.id)
+        # Oba wpisy w HA: jeden usuwamy. Tylko usuwana była w HA: wpis przeszedł na tę, która zostaje
+        if item.ha_text and had_ha:
             ha_changes.append((item.ha_text, "remove"))
     to_buy = [i for i in to_buy if i not in duplicates]
+    again = [i for i in to_buy if i.id in fresh]
 
     kept_bought: list[ShoppingItem] = []
     # Od najnowszej: przy dwóch takich samych kupionych zostaje ostatnia
     for item in reversed(bought_items):
-        product = _product(item)
-        again = [other for other in to_buy if added_after is not None and other.id > added_after]
-        if any(similar(product, _product(other)) for other in again + kept_bought):
+        if any(same_product(_label(item), _label(other)) for other in again + kept_bought):
             duplicates.append(item)
-            # Ta sama nazwa w HA co pozycja do kupienia: HA usuwa po nazwie, więc mógłby usunąć tę
-            # nieodhaczoną - wtedy zostawiamy wpis w HA
+            # HA usuwa po nazwie: przy tej samej nazwie co pozycja, która zostaje, wpis w HA zostaje
             if item.ha_text and not any(k.ha_text == item.ha_text for k in to_buy + kept_bought):
                 ha_changes.append((item.ha_text, "remove"))
         else:
@@ -335,8 +347,7 @@ def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None)
     for item in duplicates:
         db.delete(item)
     db.flush()
-    update_in_home_assistant(ha_changes)
-    return len(duplicates)
+    return len(duplicates), ha_changes
 
 
 def sync_with_home_assistant(db: Session) -> None:

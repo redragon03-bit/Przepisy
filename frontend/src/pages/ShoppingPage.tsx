@@ -7,7 +7,7 @@ import SwipeRow from "../components/SwipeRow";
 import { useHiddenPromoStores, usePromoBadges } from "../lib/promoBadges";
 import { useRemembered } from "../lib/remember";
 import { forgetPantry } from "../lib/usePantry";
-import { byProduct, findSame, sameProduct } from "../lib/similar";
+import { byProduct, findSame, sameProduct, sameText } from "../lib/similar";
 import { applyChange, cachedItems, cacheItems, Change, pendingChanges, queueChange, sendChanges } from "../lib/offlineShopping";
 import { useToast } from "../lib/toast";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
@@ -99,7 +99,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
       }
       // Nowa albo przemianowana pozycja dostaje od serwera numer, dział sklepu i promocje
       // Serwer porządkuje też powtórzenia (dopisane znika z "Kupione", odznaczone łączy się z taką samą)
-      if (sent && (c.op === "add" || c.op === "rename" || (c.op === "check" && !c.checked))) refresh();
+      if (sent && (c.op === "add" || c.op === "rename" || c.op === "check")) refresh();
     });
   };
 
@@ -276,9 +276,12 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
         <p className="similar-hint small">
           {same.checked ? "Już kupione" : "Już jest na liście"}: <b>{same.text}</b>
           {same.checked ? " - Dodaj przywróci to na listę." : " - Dodaj go nie zdubluje."}{" "}
-          <button type="button" className="link" onClick={addNew}>
-            Dodaj osobno
-          </button>
+          {/* Ten sam tekst serwer i tak połączy - "Dodaj osobno" tylko dla podobnych */}
+          {sameText(text, same.text) ? null : (
+            <button type="button" className="link" onClick={addNew}>
+              Dodaj osobno
+            </button>
+          )}
         </p>
       ) : (
         inPantry && (

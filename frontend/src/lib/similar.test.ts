@@ -77,3 +77,8 @@ test("w dziale alfabetycznie po nazwie produktu, bez ilości i z polskimi litera
   const lista = ["Ziemniaki", "2 pomidory", "Łosoś wędzony", "cukier", "500 g mąki", "Ser feta", "ser"];
   assert.deepEqual([...lista].sort(byProduct), ["cukier", "Łosoś wędzony", "500 g mąki", "2 pomidory", "ser", "Ser feta", "Ziemniaki"]);
 });
+
+test("sortowanie po polsku i bez miar kuchennych", () => {
+  const lista = ["Żurawina", "Śliwki", "Sól", "Ziemniaki", "2 łyżki oleju", "1 puszka pomidorów", "masło"];
+  assert.deepEqual([...lista].sort(byProduct), ["masło", "2 łyżki oleju", "1 puszka pomidorów", "Sól", "Śliwki", "Ziemniaki", "Żurawina"]);
+});
