@@ -41,6 +41,16 @@ zanim zgłosisz Darkowi „gotowe”, zbierz recenzje przez `hc` (Herdr Core,
 manual: `hc --skill`). Raporty trafiają do `C:/Users/dariu/AppData/Local/Temp/przepisy-review/`
 (najpierw `mkdir -p` tego folderu i usuń stare raporty).
 
+**Widoczność w Herdr.** Każdy terminal, który uruchamiasz przez `hc run` (recenzenci, role,
+`autor-agy-*`), ma być widoczny w aplikacji Herdr Darka. Gdy działasz w terminalu Herdr
+(zmienna `HC_TERMINAL_ID` jest ustawiona), nic nie dodajesz: `hc run` sam podpina go pod Twoje
+biurko. Gdy jej nie ma (np. terminal VS Code), dopisz do `hc run` dwie etykiety:
+`--label herdr.space=<id> --label herdr.tab=tbagenci`. `<id>` bierzesz tak: w `hc ls` znajdź
+terminal, którego `where` zaczyna się od `Przepisy /`, i z `hc get <adres>` przepisz
+`labels.herdr.space`. Gdy takiego terminala nie ma, użyj `herdr.space=spprzepisy` (Herdr utworzy
+nową przestrzeń). Terminal, który już działa bez etykiet, dopniesz przez
+`hc label <adres> herdr.space=<id> herdr.tab=tbagenci`.
+
 **Kiedy który recenzent:** `agy` (punkt 1) zawsze, poza zmianą, którą sam napisał
 („Rotacja autora”). Copilota (punkt 2) uruchamiaj tylko przy
 większych zmianach: powyżej ok. 150 zmienionych linii kodu aplikacji albo przy zmianach
