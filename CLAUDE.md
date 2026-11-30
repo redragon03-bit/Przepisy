@@ -201,8 +201,9 @@ przejmuje `budowniczy-ui`, a Ty podajesz to w podsumowaniu.
 Czego piaskownica nie blokuje albo nie umożliwia:
 - odczytu innych folderów w `C:\projekty`;
 - wyszukiwarki Google (`search_web`);
-- backendu: `pytest` i `export_types` nie działają lokalnie także poza piaskownicą (brak
-  zależności, `lxml`), więc rozstrzyga CI, jak opisano niżej.
+- backendu: `pytest` i `export_types` w piaskownicy nie działają (venv z zależnościami jest w
+  profilu Darka, ukrytym przed `agy`). Uruchamiasz je Ty po pracy `agy` (venv w „Kto za co
+  odpowiada”), a ostatecznie rozstrzyga CI.
 
 ## Kto za co odpowiada
 
@@ -246,8 +247,12 @@ hc run --bg --name audytor --cwd C:/projekty/Przepisy claude --agent audytor-bez
   HA, instalacja nowych pakietów, zapis poza worktree lub folderem raportów i wszystko inne: pytasz Darka.
 - Role nie scalają PR, nie aktualizują dodatku i nie uruchamiają innych agentów. Ich uwagi oceniasz
   krytycznie, tak jak raporty `agy` i Copilota.
-- Na tym laptopie backend nie startuje (Kontrola inteligentnych aplikacji blokuje bibliotekę `lxml`),
-  więc zrzuty i e2e testera oraz budowniczego polegają na CI (artefakt `e2e-test-results`). Budowniczy
-  pisze wtedy test i poprawkę bez zrzutu przed, strażnik oznacza pytest i e2e jako „NIE URUCHOMIONO
-  (środowisko)” i nie daje PASS. O gotowości PR decyduje zielone CI, a o scaleniu Darek. Napisz to
-  Darkowi wprost, nie udawaj lokalnego testu.
+- Backend i e2e działają na tym laptopie z venv (WSL niepotrzebny). Python z zależnościami
+  backendu (`requirements-dev.txt`, z `ruff`, `pytest` i `lxml`):
+  `C:/Users/dariu/AppData/Local/Packages/PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0/LocalCache/Local/przepisy-e2e-venv/Scripts/python.exe`
+  (dalej `<venv>`). Kontrole: w `backend` `<venv> -m ruff check .`, `<venv> -m pytest -q` i
+  `PYTHONUTF8=1 <venv> -m app.export_types > ../frontend/src/api-types.ts`; e2e w `frontend` po
+  `npm run build`: `PYTHON=<venv> npx playwright test`. Podaj tę ścieżkę w zadaniu dla `tester`,
+  `ui-iphone-<nazwa>` i strażnika. Gdy mimo to kontrola nie ruszy (np. brak venv), strażnik
+  oznacza ją „NIE URUCHOMIONO (środowisko)” i nie daje PASS, a zdecyduje zielone CI (artefakt
+  `e2e-test-results`). Napisz to Darkowi wprost, nie udawaj lokalnego testu.
