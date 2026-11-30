@@ -504,6 +504,9 @@ class AuthStatus(BaseModel):
     # Kto jest zalogowany: nazwa konta i czy to właściciel (domownik nie widzi kopii, HA ani kont)
     user_name: str = ""
     is_owner: bool = True
+    # Numer konta domownika (None = właściciel albo nikt). Telefon po nim poznaje, czyje dane
+    # ma w pamięci - nazwa konta może się zmienić.
+    user_id: int | None = None
 
 
 class TimerIn(BaseModel):

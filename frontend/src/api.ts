@@ -3,7 +3,7 @@
 // (python -m app.export_types) - tutaj nadajemy im krótsze nazwy używane w aplikacji.
 import type * as Api from "./api-types";
 import { isProxyError, reportServerProblem } from "./lib/serverStatus";
-import { claimPersonal, forgetPersonal } from "./lib/personalData";
+import { claimPersonal, forgetPersonal, personId } from "./lib/personalData";
 
 export type IngredientLine = Api.IngredientLine;
 export type RecipeSummary = Api.RecipeSummary;
@@ -75,7 +75,7 @@ export function savedAuth(): AuthStatus | null {
 // po wylogowaniu je usuwamy, żeby kolejna osoba na tym telefonie nie zobaczyła cudzych
 function forgetPersonalData() {
   try {
-    forgetPersonal(localStorage);
+    forgetPersonal(localStorage, sessionStorage);
   } catch {
     // tryb prywatny - nic nie zapisaliśmy
   }
@@ -86,7 +86,7 @@ function forgetPersonalData() {
 export function claimPersonalData(status: AuthStatus): boolean {
   if (!status.authenticated) return false;
   try {
-    return claimPersonal(localStorage, status.user_name);
+    return claimPersonal(localStorage, sessionStorage, personId(status));
   } catch {
     return false;
   }
@@ -161,7 +161,13 @@ export const api = {
   authStatus: () => request<AuthStatus>("GET", "/api/auth/status"),
   // Puste `name` = konto właściciela (jak przed kontami)
   login: (name: string, password: string) => request<void>("POST", "/api/auth/login", { name, password }),
-  logout: () => request<void>("POST", "/api/auth/logout").then(forgetPersonalData),
+  // Po wylogowaniu przeładowanie: minutniki, czat i zapamiętane ekrany w pamięci aplikacji
+  // nie mogą przejść na kolejną osobę
+  logout: () =>
+    request<void>("POST", "/api/auth/logout").then(() => {
+      forgetPersonalData();
+      window.location.reload();
+    }),
   // Konta domowników (Ustawienia → Konta, tylko właściciel)
   listAccounts: () => request<Account[]>("GET", "/api/auth/accounts"),
   addAccount: (name: string, password: string) => request<Account[]>("POST", "/api/auth/accounts", { name, password }),

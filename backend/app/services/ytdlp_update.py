@@ -9,6 +9,7 @@ Gdy pobranie się nie uda, zostaje wersja z obrazu - import działa jak wcześni
 
 import importlib
 import logging
+import re
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,22 @@ def _due() -> bool:
     return not folder.exists() or time.time() - folder.stat().st_mtime >= UPDATE_EVERY_SECONDS
 
 
+def _version_key(version: str) -> tuple[int, ...] | None:
+    """2026.11.23 -> (2026, 11, 23). Wersje testowe (a, b, rc, dev) i dziwne nazwy -> None."""
+    parts = version.split(".")
+    return tuple(int(p) for p in parts) if all(p.isdigit() for p in parts) else None
+
+
+def _current_version() -> tuple[int, ...] | None:
+    try:
+        return _version_key(module().version.__version__)
+    except Exception:  # brak modułu albo inny układ pakietu - zachowujemy się jak bez wersji
+        return None
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
 def _pick_release(now: datetime | None = None) -> tuple[str, list[str]] | None:
     """Najnowsze wydanie starsze niż MIN_RELEASE_AGE: (wersja, skróty sha256 jego plików)."""
     now = now or datetime.now(UTC)
@@ -69,16 +86,19 @@ def _pick_release(now: datetime | None = None) -> tuple[str, list[str]] | None:
         return None
     candidates = []
     for version, files in releases.items():
+        key = _version_key(version)
         try:
-            if not files or any(f.get("yanked") for f in files):
+            if key is None or not files or any(f.get("yanked") for f in files):
                 continue
             uploaded = max(datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z", "+00:00"))
                            for f in files)
             hashes = [f["digests"]["sha256"] for f in files]
         except (KeyError, TypeError, ValueError, AttributeError):
             continue
+        if not all(isinstance(h, str) and _SHA256.fullmatch(h) for h in hashes):
+            continue
         if now - uploaded >= MIN_RELEASE_AGE:
-            candidates.append((uploaded, version, hashes))
+            candidates.append((key, version, hashes))
     if not candidates:
         return None
     _, version, hashes = max(candidates)
@@ -94,6 +114,11 @@ def update() -> bool:
     if release is None:
         return False
     version, hashes = release
+    current = _current_version()
+    if current is not None and _version_key(version) <= current:
+        # Obraz albo poprzednie pobranie ma już tę lub nowszą wersję - nie cofamy yt-dlp
+        log.info("yt-dlp %s jest aktualny (sprawdzone wydanie: %s)", ".".join(map(str, current)), version)
+        return False
     # Plik wymagań z wersją i skrótami: pip odrzuci plik inny niż ten, który PyPI podało wyżej
     requirements = folder.with_name("pylib-requirements.txt")
     try:
@@ -111,6 +136,8 @@ def update() -> bool:
         log.warning("Nie udało się pobrać nowego yt-dlp (zostaje obecny): %s", exc)
         shutil.rmtree(fresh, ignore_errors=True)
         return False
+    finally:
+        requirements.unlink(missing_ok=True)
     shutil.rmtree(folder, ignore_errors=True)
     fresh.rename(folder)
     # Następny import yt_dlp wczyta pliki z nowego folderu

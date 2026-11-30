@@ -67,3 +67,32 @@ def test_ciasteczko_bez_secure_po_zwyklym_http(przez_proxy):
     odpowiedz = zaloguj(przez_proxy, "tajne")
     assert odpowiedz.status_code == 204
     assert "secure" not in odpowiedz.headers["set-cookie"].lower()
+
+
+@pytest.mark.parametrize("adres", ["192.168.1.20", "100.64.0.7", "fd7a:115c:a1e0::5"])
+def test_telefon_w_domu_albo_tailscale_nie_podrobi_naglowkow(adres):
+    # Bezpośrednie połączenie z domowej sieci albo z Tailscale - to nie proxy
+    auth._failures.clear()
+    with TestClient(app, client=(adres, 1)) as telefon:
+        for numer in range(auth.MAX_FAILURES):
+            assert zaloguj(telefon, "złe", f"10.9.9.{numer}").status_code == 401
+        assert zaloguj(telefon, "tajne", "10.9.9.99").status_code == 429
+        auth._failures.clear()
+        odpowiedz = zaloguj(telefon, "tajne", proto="https")
+        assert odpowiedz.status_code == 204
+        assert "secure" not in odpowiedz.headers["set-cookie"].lower()
+
+
+def test_proxy_po_ipv6():
+    auth._failures.clear()
+    with TestClient(app, client=("::1", 1)) as proxy:
+        for _ in range(auth.MAX_FAILURES):
+            assert zaloguj(proxy, "złe", "100.64.0.9").status_code == 401
+        assert zaloguj(proxy, "tajne", "100.64.0.2").status_code == 204
+
+
+def test_gwiazdka_w_naglowku_nie_miesza_limitow(przez_proxy):
+    for _ in range(auth.MAX_FAILURES):
+        assert zaloguj(przez_proxy, "złe", "*").status_code == 401
+    # Inne urządzenie za tym samym proxy liczy się osobno (limit całego proxy jest wyżej)
+    assert zaloguj(przez_proxy, "tajne", "100.64.0.2").status_code == 204

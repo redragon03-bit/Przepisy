@@ -11,7 +11,7 @@ Uruchomienie:
 
 1. `cd frontend && npm ci && npm run build`
 2. Backend na pustej bazie, w tle:
-   `cd backend && DATA_DIR=$(mktemp -d) APP_PASSWORD=test YTDLP_AUTO_UPDATE=false STATIC_DIR=../frontend/dist <venv> -m uvicorn app.main:app --port 8765`
+   `cd backend && DATA_DIR="$(cygpath -m "$(mktemp -d)")" APP_PASSWORD=test YTDLP_AUTO_UPDATE=false STATIC_DIR=../frontend/dist <venv> -m uvicorn app.main:app --port 8765`
    (`<venv>`: Python z zależnościami backendu, CLAUDE.md, „Kto za co odpowiada”)
    i poczekaj na `http://127.0.0.1:8765/api/health`.
 3. Skrypt Playwright (Node) w `frontend`: `require('playwright')`, `chromium.launch()`

@@ -99,6 +99,7 @@ export interface AuthStatus {
   notify_enabled: boolean;
   user_name: string;
   is_owner: boolean;
+  user_id: number | null;
 }
 
 export interface AutoCategorizeOut {

@@ -100,6 +100,7 @@ def test_calendar_link_needs_login(client):
 def test_ytdlp_update_failure_keeps_current(monkeypatch, tmp_path):
     monkeypatch.setattr(ytdlp_update, "lib_dir", lambda: tmp_path / "pylib")
     monkeypatch.setattr(ytdlp_update, "_pick_release", lambda: ("2026.11.20", ["ab" * 32]))
+    monkeypatch.setattr(ytdlp_update, "_current_version", lambda: (2026, 10, 26))
 
     def fail(*args, **kwargs):
         raise subprocess.CalledProcessError(1, "pip")
@@ -114,6 +115,7 @@ def test_ytdlp_update_failure_keeps_current(monkeypatch, tmp_path):
 def test_ytdlp_update_installs_to_data_dir(monkeypatch, tmp_path):
     monkeypatch.setattr(ytdlp_update, "lib_dir", lambda: tmp_path / "pylib")
     monkeypatch.setattr(ytdlp_update, "_pick_release", lambda: ("2026.11.20", ["ab" * 32, "cd" * 32]))
+    monkeypatch.setattr(ytdlp_update, "_current_version", lambda: (2026, 10, 26))
 
     def fake_pip(command, **kwargs):
         target = command[command.index("--target") + 1]
@@ -158,6 +160,9 @@ def test_ytdlp_bierze_wydanie_starsze_niz_3_dni(monkeypatch):
         "2026.11.25": [_plik("2026-11-25T10:00:00.000000Z", "25" * 32, yanked=True)],  # wycofane
         "2026.11.29": [_plik("2026-11-29T10:00:00.000000Z", "29" * 32)],  # za świeże
         "2026.11.28": [],  # bez plików
+        "2026.11.26rc1": [_plik("2026-11-26T10:00:00.000000Z", "26" * 32)],  # wersja testowa
+        "2026.11.27": [_plik("2026-11-24T10:00:00.000000Z", "zz")],  # zły skrót
+        "2026.9.30": [_plik("2026-11-20T10:00:00.000000Z", "30" * 32)],  # starsza wersja, ta sama data
     }))
     assert ytdlp_update._pick_release(teraz) == ("2026.11.20", ["22" * 32, "23" * 32])
 
@@ -174,3 +179,18 @@ def test_ytdlp_bez_pypi_zostaje_obecny(monkeypatch, tmp_path):
     monkeypatch.setattr(ytdlp_update.subprocess, "run", lambda *a, **k: pytest.fail("pip bez wersji"))
     assert ytdlp_update._pick_release() is None
     assert ytdlp_update.update() is False
+
+
+def test_ytdlp_nie_cofa_nowszej_wersji_z_obrazu(monkeypatch, tmp_path):
+    monkeypatch.setattr(ytdlp_update, "lib_dir", lambda: tmp_path / "pylib")
+    monkeypatch.setattr(ytdlp_update, "_pick_release", lambda: ("2026.11.20", ["ab" * 32]))
+    monkeypatch.setattr(ytdlp_update, "_current_version", lambda: (2026, 11, 23))
+    monkeypatch.setattr(ytdlp_update.subprocess, "run", lambda *a, **k: pytest.fail("pip mimo nowszej wersji"))
+    assert ytdlp_update.update() is False
+    assert not (tmp_path / "pylib").exists()
+
+
+def test_ytdlp_porownuje_wersje_liczbowo():
+    assert ytdlp_update._version_key("2026.11.9") < ytdlp_update._version_key("2026.11.23")
+    assert ytdlp_update._version_key("2026.11.23.1") > ytdlp_update._version_key("2026.11.23")
+    assert ytdlp_update._version_key("2026.11.23.dev0") is None

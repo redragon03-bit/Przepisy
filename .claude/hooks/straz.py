@@ -122,9 +122,13 @@ PYTAJ_BASH = [
 # wielkości liter: narzędzie Claude Code to „PowerShell”, a Copilota „powershell”.
 POWLOKI = {"bash", "powershell", "write_powershell", "write_bash"}
 # Uprawnienia Copilota w cudzysłowie, np. "--deny-tool=shell(git push)" (CLAUDE.md, przegląd
-# Copilota). To tekst argumentu, nie polecenie, więc nie może wywołać reguł o pushu. Tylko w
-# cudzysłowie i bez $ ani backticka: bez cudzysłowu PowerShell wykonałby nawias jako polecenie.
-UPRAWNIENIE_COPILOTA = re.compile(r"""(["'])--(allow|deny)-tool=shell\([^()$`"'\n]*\)\1""")
+# Copilota). To tekst argumentu, nie polecenie, więc nie może wywołać reguł o pushu. Tylko
+# osobny argument w cudzysłowie (przed nim spacja albo początek, po nim spacja albo koniec),
+# bez $ ani backticka: inaczej PowerShell mógłby wykonać nawias jako polecenie
+# (np. "a"--deny-tool=shell(...)" "). Zakazy (deny) dowolne, zgoda (allow) tylko na git:*.
+UPRAWNIENIE_COPILOTA = re.compile(
+    r"""(?:^|(?<=\s))(["'])--(deny-tool=shell\([^()$`"'\n]*\)|allow-tool=shell\(git:\*\))\1(?=\s|$)"""
+)
 # Narzędzia plikowe: Claude Code (Read/Edit/Write) i Copilot (view/edit/create,
 # apply_patch, wyszukiwanie rg/grep/glob)
 PLIKOWE = {"Read", "Edit", "Write", "view", "edit", "create", "apply_patch", "rg", "grep", "glob"}

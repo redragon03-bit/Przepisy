@@ -12,6 +12,7 @@ zmienia tylko przepisy, które sam dodał, i nie ma dostępu do kopii zapasowych
 import hashlib
 import hmac
 import ipaddress
+import math
 import secrets
 import time
 from dataclasses import dataclass
@@ -121,21 +122,26 @@ MAX_FAILURES = 5
 MAX_FAILURES_PER_PROXY = 30
 LOCK_SECONDS = 60
 _failures: dict[str, tuple[int, float]] = {}
+# Skąd przychodzi proxy: ten sam komputer albo sieć kontenerów Home Assistanta (Supervisor).
+# Telefon w domowej sieci czy w Tailscale łączy się wprost - jego nagłówkom nie ufamy.
+TRUSTED_PROXIES = [ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "172.30.32.0/23")]
 
 
-def _local(host: str) -> bool:
-    """Adres z sieci domowej albo kontenera (proxy), nie z internetu."""
+def _trusted_proxy(host: str) -> bool:
     try:
-        return not ipaddress.ip_address(host).is_global
+        address = ipaddress.ip_address(host)
     except ValueError:
         return False
+    address = getattr(address, "ipv4_mapped", None) or address
+    return any(address in network for network in TRUSTED_PROXIES)
 
 
 def _forwarded(request: Request, header: str) -> str:
     """Ostatnia wartość nagłówka dopisanego przez proxy (wcześniejsze mógł wpisać klient)."""
-    if not request.client or not _local(request.client.host):
+    if not request.client or not _trusted_proxy(request.client.host):
         return ""
-    return request.headers.get(header, "").split(",")[-1].strip()
+    values = ",".join(request.headers.getlist(header))
+    return values.split(",")[-1].strip()
 
 
 def via_https(request: Request) -> bool:
@@ -151,9 +157,9 @@ def client_address(request: Request) -> str:
 
 
 def _limits(client: str) -> list[tuple[str, int]]:
-    limits = [(client, MAX_FAILURES)]
+    limits = [("client:" + client, MAX_FAILURES)]
     if ">" in client:
-        limits.append((client.split(">", 1)[0] + ">*", MAX_FAILURES_PER_PROXY))
+        limits.append(("proxy:" + client.split(">", 1)[0], MAX_FAILURES_PER_PROXY))
     return limits
 
 
@@ -164,13 +170,13 @@ def seconds_locked(client: str) -> int:
     for key, limit in _limits(client):
         count, until = _failures.get(key, (0, 0.0))
         if count >= limit:
-            waits.append(max(0, round(until - now)))
+            waits.append(max(0, math.ceil(until - now)))
     return max(waits)
 
 
 def record_login(client: str, success: bool) -> None:
     if success:
-        _failures.pop(client, None)
+        _failures.pop("client:" + client, None)
         return
     now = time.monotonic()
     if len(_failures) > 1000:  # nie trzymamy w pamięci starych adresów bez końca

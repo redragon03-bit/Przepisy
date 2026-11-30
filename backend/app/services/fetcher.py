@@ -38,6 +38,13 @@ def _only_internet(request: httpx.Request) -> None:
         raise FetchError("Ten link prowadzi do sieci domowej - aplikacja pobiera tylko strony z internetu.")
 
 
+def _http_error(status: int) -> FetchError:
+    return FetchError(
+        f"Strona odpowiedziała błędem {status}. "
+        "Może blokuje roboty albo wymaga logowania - spróbuj wrzucić screen."
+    )
+
+
 def _get(url: str, max_bytes: int) -> httpx.Response:
     if not url.startswith(("http://", "https://")):
         raise FetchError("Link musi zaczynać się od http:// albo https://")
@@ -46,7 +53,13 @@ def _get(url: str, max_bytes: int) -> httpx.Response:
                           event_hooks={"request": [_only_internet]}) as client:
             # Strumieniowo: za duży plik przerywamy w trakcie, zanim zajmie pamięć dodatku
             with client.stream("GET", url) as streamed:
-                if int(streamed.headers.get("content-length") or 0) > max_bytes:
+                if streamed.status_code >= 400:
+                    raise _http_error(streamed.status_code)
+                try:
+                    declared = int(streamed.headers.get("content-length") or 0)
+                except ValueError:
+                    declared = 0  # zła wartość - zostaje limit w trakcie pobierania
+                if declared > max_bytes:
                     raise FetchError("Plik jest za duży")
                 body = bytearray()
                 for chunk in streamed.iter_bytes():
@@ -62,11 +75,6 @@ def _get(url: str, max_bytes: int) -> httpx.Response:
         # Nazwa wyjątku (np. ProxyError) nic nie mówi użytkownikowi - szczegóły tylko do logu
         log.warning("Pobieranie %s nie powiodło się: %s: %s", url, exc.__class__.__name__, exc)
         raise FetchError("Strona nie odpowiada – spróbuj później.") from exc
-    if response.status_code >= 400:
-        raise FetchError(
-            f"Strona odpowiedziała błędem {response.status_code}. "
-            "Może blokuje roboty albo wymaga logowania - spróbuj wrzucić screen."
-        )
     return response
 
 

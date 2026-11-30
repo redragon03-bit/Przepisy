@@ -162,6 +162,12 @@ def test_uprawnienia_copilota_to_nie_push():
     assert narzedzie("PowerShell", {"command": "echo --deny-tool=shell(git push origin main)"}) == "deny"
     # Podstawienie polecenia w środku też nie jest „uprawnieniem”
     assert bash('echo "--deny-tool=shell($(git push origin main))"')[0] == "deny"
+    # Cudzysłów doklejony do poprzedniego napisu: w PowerShell nawias byłby poza cudzysłowem
+    sklejone = 'Write-Output "a"--deny-tool=shell(git push origin main)" "'
+    assert narzedzie("PowerShell", {"command": sklejone}) == "deny"
+    # Zgoda dla Copilota tylko na odczyt gita - inna zgoda to nie „bezpieczny tekst”
+    assert bash('copilot "--allow-tool=shell(git push --force)"')[0] == "deny"
+    assert bash('copilot "--allow-tool=shell(git:*)" "--deny-tool=shell(git push)"') is None
 
 
 def test_copilot_pliki_env():

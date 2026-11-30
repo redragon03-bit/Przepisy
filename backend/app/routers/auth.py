@@ -60,6 +60,7 @@ def status(request: Request):
         notify_enabled=timer_notify.enabled() and owner,
         user_name=user.name if user else "",
         is_owner=owner,
+        user_id=user.id if user else None,
     )
 
 

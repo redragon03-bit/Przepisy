@@ -4,7 +4,7 @@
 
 - Bezpieczeństwo: za duża strona, zdjęcie albo kopia ZIP są odrzucane, zanim zapchają pamięć lub dysk dodatku; yt-dlp aktualizuje się tylko do wydań starszych niż 3 dni, sprawdzonych skrótem.
 - Logowanie przez adres Tailscale: blokada po złych hasłach dotyczy jednego urządzenia, a nie wszystkich naraz; ciasteczko sesji ma flagę Secure.
-- Gdy na tym telefonie zaloguje się inna osoba (np. po wygaśnięciu sesji), nie zobaczy cudzej listy zakupów, czatu ani zapamiętanych ekranów.
+- Zakupy offline: zmiany z kolejki nie giną, gdy po powrocie sieci sesja wygasła albo dodatek się aktualizuje. Gdy na telefonie zaloguje się inna osoba, nie zobaczy cudzej listy, czatu, szkiców ani zapamiętanych ekranów.
 
 ## 0.29.2
 
