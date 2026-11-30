@@ -146,6 +146,13 @@ test("lista zakupów: działy sklepu, odhaczanie i czyszczenie z „Cofnij”", 
   expect(toast.y + toast.height).toBeLessThanOrEqual(tabbar.y);
   expect(toast.y).toBeGreaterThan(header.y + header.height);
   await page.screenshot({ path: "test-results/zakupy-toast.png" });
+  // Kupione też są w działach sklepu, jak lista do kupienia
+  await page.getByText("2 pomidory").click();
+  await expect(page.locator("h3.aisle-sub")).toHaveCount(2);
+  const kupioneNabial = page.locator("section", { has: page.locator("h3.aisle-sub", { hasText: "Nabiał i jajka" }) });
+  await expect(kupioneNabial).toContainText("mleko");
+  await expect(page.locator("section", { has: page.locator("h3.aisle-sub", { hasText: "Warzywa i owoce" }) })).toContainText("2 pomidory");
+  await page.screenshot({ path: "test-results/zakupy-kupione-dzialy.png", fullPage: true });
   // Bez menu „⋯” - „Wyczyść listę” widać od razu na dole listy
   await expect(page.getByRole("button", { name: "Opcje listy" })).toHaveCount(0);
   await page.getByRole("button", { name: "Usuń kupione" }).click();

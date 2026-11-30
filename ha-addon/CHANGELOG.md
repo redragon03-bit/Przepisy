@@ -3,6 +3,7 @@
 ## 0.30.0
 
 - Ustawienia: na samym dole szarym tekstem numer wersji aplikacji (np. „Smocza strawa 0.30.0”).
+- Zakupy: „Kupione - już w domu” podzielone na działy sklepu, w tej samej kolejności co lista do kupienia.
 
 ## 0.29.3
 
