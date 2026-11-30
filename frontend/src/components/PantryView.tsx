@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { focusEditField } from "../lib/focusField";
 import { api, Ingredient, PantryItem } from "../api";
 import { sendChanges } from "../lib/offlineShopping";
-import { findSame } from "../lib/similar";
+import { byProduct, findSame } from "../lib/similar";
 import { useToast } from "../lib/toast";
 import { forgetPantry } from "../lib/usePantry";
 import ExpirySheet, { expiresLabel, inDays, USE_FIRST_DAYS } from "./ExpirySheet";
@@ -186,7 +186,7 @@ export default function PantryView({ receipts, owner, onCount }: { receipts: boo
           {aisles.map((name) => (
             <section key={name}>
               <h2 className="aisle">{name}</h2>
-              <ul className="checklist shopping">{rest.filter((i) => i.aisle === name).map(row)}</ul>
+              <ul className="checklist shopping">{rest.filter((i) => i.aisle === name).sort((a, b) => byProduct(a.name, b.name)).map(row)}</ul>
             </section>
           ))}
           <p className="muted small center">Stuknij produkt, żeby ustawić termin, przytrzymaj, żeby zmienić nazwę. Przesuń w lewo, gdy się skończy.</p>

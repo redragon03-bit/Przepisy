@@ -119,3 +119,9 @@ export function inStock(haves: string[], needed: string, staples: string[] = [])
   if (parts.length > 1) return parts.every((part) => partInStock(haves, exact, part));
   return partInStock(haves, exact, needed);
 }
+
+// Kolejność w dziale sklepu: alfabetycznie po nazwie produktu, bez ilości ("2 pomidory" przy "pomidorach")
+export function byProduct(a: string, b: string): number {
+  const key = (text: string) => productWords(text).join(" ") || fold(text);
+  return key(a).localeCompare(key(b), "pl") || a.localeCompare(b, "pl");
+}

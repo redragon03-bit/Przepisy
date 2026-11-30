@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import CurrentUser, owned
 from ..config import get_settings
+from ..database import fold
 from ..models import Ingredient, MealPlanEntry, Recipe, ShoppingItem
 from . import kitchen
 from .aisles import OTHER, aisle
@@ -269,6 +270,73 @@ def send_to_home_assistant(items: list[ShoppingItem]) -> None:
                 item.ha_text = item.text
     except httpx.HTTPError as exc:
         raise ShoppingError("Nie udało się połączyć z Home Assistant.") from exc
+
+
+def _product(item: ShoppingItem) -> str:
+    return item.name or product_name(item.text)
+
+
+def _same_text(item: ShoppingItem) -> str:
+    """Tekst do porównania: bez wielkości liter, ogonków i podwójnych spacji ("Pomelo  żółte" = "pomelo zolte")."""
+    return " ".join(fold(item.text).split())
+
+
+def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None) -> int:
+    """Porządkuje listę po każdej zmianie (dopisanie ręcznie, z przepisu, z planu, z HA, odhaczenie).
+
+    - Produkt właśnie dopisany do kupienia (pozycje o numerze większym niż `added_after`) znika
+      z "Kupione" - nie ma go już w domu. Bez `added_after` (odczyt, odhaczenie) ta reguła nie
+      działa: wcześniej dopisany podobny produkt nie może skasować świeżo odhaczonego.
+    - Dwie pozycje do kupienia o tym samym tekście łączą się w jedną (starsza zostaje). Tylko bez
+      ilości z przepisu: dwa razy "200 g mąki" z przepisów to 400 g, nie powtórzenie.
+    - Ten sam produkt kupiony dwa razy - zostaje jedna, ostatnio odhaczona pozycja w "Kupione".
+    Pozycje tylko podobne ("2 pomidory" i "pomidory") zostają; ekran proponuje "Połącz".
+    Zwraca liczbę usuniętych powtórzeń. Nie zapisuje sesji.
+    """
+    db.flush()
+    items = (db.query(ShoppingItem).filter(owned(ShoppingItem.user_id, user))
+             .order_by(ShoppingItem.id).all())
+    to_buy = [i for i in items if not i.checked]
+    bought_items = [i for i in items if i.checked]
+    duplicates: list[ShoppingItem] = []
+    ha_changes: list[tuple[str, str]] = []
+
+    first_by_text: dict[str, ShoppingItem] = {}
+    for item in to_buy:
+        # Ilości z przepisów ("200 g mąki" dwa razy = 400 g) to nie powtórzenie - łączy je add_recipe
+        if item.amount is not None:
+            continue
+        keep = first_by_text.setdefault(_same_text(item), item)
+        if keep is item:
+            continue
+        for title in filter(None, item.recipes.split(", ")):
+            if title not in keep.recipes.split(", "):
+                keep.recipes = f"{keep.recipes}, {title}" if keep.recipes else title
+        duplicates.append(item)
+        # Dwie takie same pozycje w HA: jedną usuwamy, druga zostaje razem z tą w aplikacji
+        if item.ha_text:
+            ha_changes.append((item.ha_text, "remove"))
+    to_buy = [i for i in to_buy if i not in duplicates]
+
+    kept_bought: list[ShoppingItem] = []
+    # Od najnowszej: przy dwóch takich samych kupionych zostaje ostatnia
+    for item in reversed(bought_items):
+        product = _product(item)
+        again = [other for other in to_buy if added_after is not None and other.id > added_after]
+        if any(similar(product, _product(other)) for other in again + kept_bought):
+            duplicates.append(item)
+            # Ta sama nazwa w HA co pozycja do kupienia: HA usuwa po nazwie, więc mógłby usunąć tę
+            # nieodhaczoną - wtedy zostawiamy wpis w HA
+            if item.ha_text and not any(k.ha_text == item.ha_text for k in to_buy + kept_bought):
+                ha_changes.append((item.ha_text, "remove"))
+        else:
+            kept_bought.append(item)
+
+    for item in duplicates:
+        db.delete(item)
+    db.flush()
+    update_in_home_assistant(ha_changes)
+    return len(duplicates)
 
 
 def sync_with_home_assistant(db: Session) -> None:
