@@ -67,8 +67,9 @@ async function send(): Promise<boolean> {
         await api.clearShopping(change.onlyChecked);
       }
     } catch (e) {
-      // Brak połączenia: kolejka czeka na później. Inny błąd (np. pozycja już usunięta) - pomijamy zmianę.
-      if (e instanceof ApiError && e.status === 0) return false;
+      // Brak połączenia, wygasła sesja (401) albo serwer w trakcie aktualizacji (502-504):
+      // kolejka czeka na później. Inny błąd (np. pozycja już usunięta) - pomijamy zmianę.
+      if (e instanceof ApiError && [0, 401, 502, 503, 504].includes(e.status)) return false;
     }
     store(QUEUE_KEY, pendingChanges().slice(1));
   }

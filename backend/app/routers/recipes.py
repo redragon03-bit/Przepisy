@@ -345,6 +345,7 @@ def mark_cooked(
     recipe = _get(db, recipe_id)
     image = None
     if photo is not None and photo.size:
+        _check_image_size(photo)
         try:
             image = images.save_image_bytes(photo.file.read())
         except Exception as exc:
@@ -557,10 +558,20 @@ def image_from_url(recipe_id: int, data: ImageFromUrl, db: Session = Depends(get
     return to_out(recipe, Marks(db, user))
 
 
+MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024
+
+
+def _check_image_size(upload: UploadFile) -> None:
+    """Za duże zdjęcie odrzucamy, zanim trafi w całości do pamięci."""
+    if (upload.size or 0) > MAX_IMAGE_UPLOAD_BYTES:
+        raise HTTPException(413, "Zdjęcie jest za duże (max 20 MB)")
+
+
 @router.post("/{recipe_id}/image", response_model=RecipeOut)
 def upload_main_image(recipe_id: int, file: UploadFile, db: Session = Depends(get_db),
                       user: CurrentUser = Depends(current_user)):
     recipe = _get_editable(db, recipe_id, user)
+    _check_image_size(file)
     try:
         filename = images.save_image_bytes(file.file.read())
     except Exception as exc:

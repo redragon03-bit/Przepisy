@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import zipfile
+import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -57,6 +58,10 @@ class RestoreError(Exception):
 _BACKUP_IMAGE = re.compile(r"images/[0-9a-f]{32}\.jpg")
 
 
+# Największa kopia, jaką przywracamy (plik ZIP i treść po rozpakowaniu)
+MAX_RESTORE_BYTES = 4 * 1024 * 1024 * 1024
+
+
 def restore_zip(zip_path: Path) -> int:
     """Zastępuje bazę i zdjęcia zawartością kopii ZIP. Zwraca liczbę przepisów w kopii.
 
@@ -74,8 +79,25 @@ def restore_zip(zip_path: Path) -> int:
         names = archive.namelist()
         if "przepisy.db" not in names:
             raise RestoreError("W pliku nie ma bazy przepisów (przepisy.db).")
+        if len(names) != len(set(names)):
+            raise RestoreError("Kopia jest uszkodzona (powtórzone pliki).")
+        # Rozmiar po rozpakowaniu z nagłówków ZIP (zipfile nie odda więcej, niż w nich stoi):
+        # „bomba ZIP” nie zapcha dysku ani pamięci dodatku
+        unpacked = sum(info.file_size for info in archive.infolist()
+                       if info.filename == "przepisy.db" or _BACKUP_IMAGE.fullmatch(info.filename))
+        if unpacked > MAX_RESTORE_BYTES:
+            raise RestoreError("Kopia jest za duża do przywrócenia.")
+        # Sumy kontrolne wszystkich plików, zanim cokolwiek nadpiszemy: uszkodzony ZIP nie
+        # może zostawić nowej bazy z połową zdjęć
+        try:
+            broken = archive.testzip()
+        except (zipfile.BadZipFile, zlib.error, OSError, EOFError) as exc:
+            raise RestoreError("Kopia jest uszkodzona.") from exc
+        if broken is not None:
+            raise RestoreError("Kopia jest uszkodzona.")
         db_copy = Path(tmp) / "przepisy.db"
-        db_copy.write_bytes(archive.read("przepisy.db"))
+        with archive.open("przepisy.db") as src, db_copy.open("wb") as out:
+            shutil.copyfileobj(src, out)
         try:
             check = sqlite3.connect(db_copy)
             ok = check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
@@ -104,7 +126,8 @@ def restore_zip(zip_path: Path) -> int:
         for name in names:
             # Tylko nasze nazwy plików - nic spoza folderu zdjęć
             if _BACKUP_IMAGE.fullmatch(name):
-                (settings.images_dir / name.removeprefix("images/")).write_bytes(archive.read(name))
+                with archive.open(name) as src, (settings.images_dir / name.removeprefix("images/")).open("wb") as out:
+                    shutil.copyfileobj(src, out)
     init_db()  # kopia ze starszej wersji dostaje brakujące kolumny
     return count
 

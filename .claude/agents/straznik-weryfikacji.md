@@ -13,11 +13,13 @@ Dostajesz: ścieżkę worktree i kryterium „GOTOWE GDY” zadania. Przejdź do
 
 Kolejność i polecenia z `.claude/skills/sprawdz-przed-pushem/SKILL.md`:
 ruff → pytest → typy API (`export_types` + `git diff --exit-code`) → oxlint →
-`npm test` → `npm run build` → e2e (`PYTHON=python CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`).
-Nie zatrzymuj się na pierwszym błędzie - zbierz wyniki wszystkich. Każdy test, który
+`npm test` → `npm run build` → e2e (`PYTHON=<venv> npm run test:e2e`). Python backendu to
+`<venv>` (ścieżka Pythona z zależnościami backendu: CLAUDE.md, „Kto za co odpowiada”; orkiestrator podaje ją w zadaniu).
+Inaczej niż przy naprawie (skill każe tam stanąć na pierwszym błędzie), tu nie zatrzymuj
+się na pierwszym błędzie - zbierz wyniki wszystkich. Każdy test, który
 nie przeszedł, uruchom jeszcze raz; jeśli za drugim razem przechodzi, oznacz go jako
 NIESTABILNY (to nie jest PASS - zgłoś go). Kontrolę, której środowisko nie potrafi
-uruchomić (np. backend nie startuje, bo Windows blokuje `lxml`), oznacz jako
+uruchomić (np. brak venv albo backend nie startuje), oznacz jako
 NIE URUCHOMIONO (środowisko). To też nie jest PASS: werdykt FAIL z dopiskiem, że zdecyduje CI.
 
 ## 2. Kontrola wersji

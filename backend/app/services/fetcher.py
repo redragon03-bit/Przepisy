@@ -38,24 +38,43 @@ def _only_internet(request: httpx.Request) -> None:
         raise FetchError("Ten link prowadzi do sieci domowej - aplikacja pobiera tylko strony z internetu.")
 
 
+def _http_error(status: int) -> FetchError:
+    return FetchError(
+        f"Strona odpowiedziała błędem {status}. "
+        "Może blokuje roboty albo wymaga logowania - spróbuj wrzucić screen."
+    )
+
+
 def _get(url: str, max_bytes: int) -> httpx.Response:
     if not url.startswith(("http://", "https://")):
         raise FetchError("Link musi zaczynać się od http:// albo https://")
     try:
         with httpx.Client(headers=HEADERS, follow_redirects=True, timeout=20,
                           event_hooks={"request": [_only_internet]}) as client:
-            response = client.get(url)
+            # Strumieniowo: za duży plik przerywamy w trakcie, zanim zajmie pamięć dodatku
+            with client.stream("GET", url) as streamed:
+                if streamed.status_code >= 400:
+                    raise _http_error(streamed.status_code)
+                try:
+                    declared = int(streamed.headers.get("content-length") or 0)
+                except ValueError:
+                    declared = 0  # zła wartość - zostaje limit w trakcie pobierania
+                if declared > max_bytes:
+                    raise FetchError("Plik jest za duży")
+                body = bytearray()
+                for chunk in streamed.iter_bytes():
+                    body.extend(chunk)
+                    if len(body) > max_bytes:
+                        raise FetchError("Plik jest za duży")
+            # Treść jest już rozpakowana (gzip), więc bez nagłówków o kompresji i długości
+            headers = [(k, v) for k, v in streamed.headers.multi_items()
+                       if k.lower() not in ("content-encoding", "content-length")]
+            response = httpx.Response(streamed.status_code, headers=headers,
+                                      content=bytes(body), request=streamed.request)
     except httpx.HTTPError as exc:
         # Nazwa wyjątku (np. ProxyError) nic nie mówi użytkownikowi - szczegóły tylko do logu
         log.warning("Pobieranie %s nie powiodło się: %s: %s", url, exc.__class__.__name__, exc)
         raise FetchError("Strona nie odpowiada – spróbuj później.") from exc
-    if response.status_code >= 400:
-        raise FetchError(
-            f"Strona odpowiedziała błędem {response.status_code}. "
-            "Może blokuje roboty albo wymaga logowania - spróbuj wrzucić screen."
-        )
-    if len(response.content) > max_bytes:
-        raise FetchError("Plik jest za duży")
     return response
 
 

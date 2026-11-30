@@ -11,6 +11,8 @@ zmienia tylko przepisy, które sam dodał, i nie ma dostępu do kopii zapasowych
 
 import hashlib
 import hmac
+import ipaddress
+import math
 import secrets
 import time
 from dataclasses import dataclass
@@ -114,32 +116,77 @@ def find_member(name: str):
 # Ochrona przed zgadywaniem hasła: po MAX_FAILURES złych próbach z jednego adresu
 # kolejne są odrzucane przez LOCK_SECONDS sekund.
 MAX_FAILURES = 5
+# Przez proxy (usługa Tailscale) wszyscy przychodzą z jednego adresu, a prawdziwy jest w
+# X-Forwarded-For. Ten nagłówek da się podrobić, więc na cały adres proxy jest drugi,
+# luźniejszy limit: zmienianie nagłówka nie daje nieskończenie wielu prób.
+MAX_FAILURES_PER_PROXY = 30
 LOCK_SECONDS = 60
 _failures: dict[str, tuple[int, float]] = {}
+# Skąd przychodzi proxy: ten sam komputer albo sieć kontenerów Home Assistanta (Supervisor).
+# Telefon w domowej sieci czy w Tailscale łączy się wprost - jego nagłówkom nie ufamy.
+TRUSTED_PROXIES = [ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "172.30.32.0/23")]
+
+
+def _trusted_proxy(host: str) -> bool:
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    address = getattr(address, "ipv4_mapped", None) or address
+    return any(address in network for network in TRUSTED_PROXIES)
+
+
+def _forwarded(request: Request, header: str) -> str:
+    """Ostatnia wartość nagłówka dopisanego przez proxy (wcześniejsze mógł wpisać klient)."""
+    if not request.client or not _trusted_proxy(request.client.host):
+        return ""
+    values = ",".join(request.headers.getlist(header))
+    return values.split(",")[-1].strip()
+
+
+def via_https(request: Request) -> bool:
+    """Telefon łączy się po https - wprost albo przez usługę Tailscale (proxy na http)."""
+    return request.url.scheme == "https" or _forwarded(request, "x-forwarded-proto").lower() == "https"
+
+
+def client_address(request: Request) -> str:
+    """Klucz blokady: adres telefonu, a za proxy „adres-proxy>adres-telefonu”."""
+    peer = request.client.host if request.client else "?"
+    forwarded = _forwarded(request, "x-forwarded-for")
+    return f"{peer}>{forwarded}" if forwarded else peer
+
+
+def _limits(client: str) -> list[tuple[str, int]]:
+    limits = [("client:" + client, MAX_FAILURES)]
+    if ">" in client:
+        limits.append(("proxy:" + client.split(">", 1)[0], MAX_FAILURES_PER_PROXY))
+    return limits
 
 
 def seconds_locked(client: str) -> int:
     """Ile sekund ten adres musi jeszcze poczekać z logowaniem (0 = może próbować)."""
-    count, until = _failures.get(client, (0, 0.0))
-    return max(0, round(until - time.monotonic())) if count >= MAX_FAILURES else 0
-
-
-def client_address(request: Request) -> str:
-    return request.client.host if request.client else "?"
+    now = time.monotonic()
+    waits = [0]
+    for key, limit in _limits(client):
+        count, until = _failures.get(key, (0, 0.0))
+        if count >= limit:
+            waits.append(max(0, math.ceil(until - now)))
+    return max(waits)
 
 
 def record_login(client: str, success: bool) -> None:
     if success:
-        _failures.pop(client, None)
+        _failures.pop("client:" + client, None)
         return
-    count, until = _failures.get(client, (0, 0.0))
     now = time.monotonic()
     if len(_failures) > 1000:  # nie trzymamy w pamięci starych adresów bez końca
         for old in [c for c, (_n, u) in _failures.items() if u < now]:
             del _failures[old]
-    # Złe próby liczymy od nowa, gdy od poprzedniej minęło LOCK_SECONDS
-    count = 1 if now > until else count + 1
-    _failures[client] = (count, now + LOCK_SECONDS)
+    for key, _limit in _limits(client):
+        count, until = _failures.get(key, (0, 0.0))
+        # Złe próby liczymy od nowa, gdy od poprzedniej minęło LOCK_SECONDS
+        count = 1 if now > until else count + 1
+        _failures[key] = (count, now + LOCK_SECONDS)
 
 
 def user_from_request(request: Request) -> CurrentUser | None:

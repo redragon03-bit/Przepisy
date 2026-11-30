@@ -21,6 +21,7 @@ from ..auth import (
     require_owner,
     seconds_locked,
     user_from_request,
+    via_https,
 )
 from ..config import get_settings
 from ..database import get_db
@@ -59,13 +60,14 @@ def status(request: Request):
         notify_enabled=timer_notify.enabled() and owner,
         user_name=user.name if user else "",
         is_owner=owner,
+        user_id=user.id if user else None,
     )
 
 
 def _set_cookie(request: Request, response: Response, token: str) -> None:
     response.set_cookie(
         COOKIE_NAME, token, max_age=COOKIE_MAX_AGE, httponly=True,
-        samesite="lax", secure=request.url.scheme == "https",
+        samesite="lax", secure=via_https(request),
     )
 
 

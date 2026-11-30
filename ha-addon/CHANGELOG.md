@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.29.3
+
+- Bezpieczeństwo: za duża strona, zdjęcie albo kopia ZIP są odrzucane, zanim zapchają pamięć lub dysk dodatku; yt-dlp aktualizuje się tylko do wydań starszych niż 3 dni, sprawdzonych skrótem.
+- Logowanie przez adres Tailscale: blokada po złych hasłach dotyczy jednego urządzenia, a nie wszystkich naraz; ciasteczko sesji ma flagę Secure.
+- Zakupy offline: zmiany z kolejki nie giną, gdy po powrocie sieci sesja wygasła albo dodatek się aktualizuje. Gdy na telefonie zaloguje się inna osoba, nie zobaczy cudzej listy, czatu, szkiców ani zapamiętanych ekranów.
+
 ## 0.29.2
 
 - Zakupy: chemia ogrodowa (Miedzian, nawozy, opryski, środki ochrony roślin, ziemia do kwiatów) trafia do działu „Chemia i dom”, a nie do „Warzywa i owoce” przez słowa typu „do drzewek owocowych”.

@@ -30,7 +30,10 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
 - **Nowy układ lub nowy element ekranu** (nie naprawa błędu): najpierw makieta/opis
   do akceptacji Dariusza (zasada ze skilla `poprawka-ui-iphone`). Bez OK - nie zaczynaj.
 - Numer wersji wybierz raz dla całej paczki (skill `wydanie-dodatku`, krok 1) i podaj go
-  budowniczym. Kilka zadań w jednej paczce = jeden numer, jeden PR.
+  budowniczym. Kilka zadań w jednej paczce = jeden numer, jeden PR. Budowniczy dopisuje też
+  sekcję w `ha-addon/CHANGELOG.md`; przy kilku zadaniach przed PR scal ich punkty w jedną
+  sekcję tej wersji (karta „Zmiany” w HA nie może być pusta). Podaj budowniczym ścieżkę
+  `<venv>` z CLAUDE.md („Kto za co odpowiada”).
 
 ## 2. Budowa (równolegle, gdy zadania dotyczą różnych plików)
 
@@ -47,7 +50,7 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 - **Limit: 3 rundy na zadanie.** Ten sam problem dwa razy z rzędu albo 3 × FAIL =
   stop: napisz Dariuszowi, co blokuje, ze zrzutem i ostatnim błędem. Nie próbuj dalej.
 - Test NIESTABILNY: nie licz jako PASS; zgłoś Dariuszowi osobno.
-- FAIL tylko z powodu „NIE URUCHOMIONO (środowisko)” (np. Windows blokuje `lxml`) nie wraca
+- FAIL tylko z powodu „NIE URUCHOMIONO (środowisko)” (np. brak venv albo backend nie startuje) nie wraca
   do budowniczego i nie liczy się do limitu rund. Przejdź do recenzji i PR, te kontrole zrobi CI.
 
 ## 4. Recenzja

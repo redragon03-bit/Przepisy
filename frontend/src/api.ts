@@ -3,6 +3,7 @@
 // (python -m app.export_types) - tutaj nadajemy im krótsze nazwy używane w aplikacji.
 import type * as Api from "./api-types";
 import { isProxyError, reportServerProblem } from "./lib/serverStatus";
+import { claimPersonal, forgetPersonal, personId } from "./lib/personalData";
 
 export type IngredientLine = Api.IngredientLine;
 export type RecipeSummary = Api.RecipeSummary;
@@ -72,13 +73,22 @@ export function savedAuth(): AuthStatus | null {
 
 // Lista zakupów i przepisy zapamiętane offline należą do zalogowanej osoby -
 // po wylogowaniu je usuwamy, żeby kolejna osoba na tym telefonie nie zobaczyła cudzych
-const PERSONAL_KEYS = ["shopping-items", "shopping-queue", "offline-recipes", "offline-recipe-list", "recent-recipes", "chat-messages", AUTH_KEY];
-
 function forgetPersonalData() {
   try {
-    for (const key of PERSONAL_KEYS) localStorage.removeItem(key);
+    forgetPersonal(localStorage, sessionStorage);
   } catch {
     // tryb prywatny - nic nie zapisaliśmy
+  }
+}
+
+// Po zalogowaniu: dane innej osoby w telefonie (np. po wygaśnięciu jej sesji) usuwamy.
+// true = usunięte, trzeba przeładować aplikację, żeby zniknęły też z pamięci ekranów.
+export function claimPersonalData(status: AuthStatus): boolean {
+  if (!status.authenticated) return false;
+  try {
+    return claimPersonal(localStorage, sessionStorage, personId(status));
+  } catch {
+    return false;
   }
 }
 
@@ -151,7 +161,13 @@ export const api = {
   authStatus: () => request<AuthStatus>("GET", "/api/auth/status"),
   // Puste `name` = konto właściciela (jak przed kontami)
   login: (name: string, password: string) => request<void>("POST", "/api/auth/login", { name, password }),
-  logout: () => request<void>("POST", "/api/auth/logout").then(forgetPersonalData),
+  // Po wylogowaniu przeładowanie: minutniki, czat i zapamiętane ekrany w pamięci aplikacji
+  // nie mogą przejść na kolejną osobę
+  logout: () =>
+    request<void>("POST", "/api/auth/logout").then(() => {
+      forgetPersonalData();
+      window.location.reload();
+    }),
   // Konta domowników (Ustawienia → Konta, tylko właściciel)
   listAccounts: () => request<Account[]>("GET", "/api/auth/accounts"),
   addAccount: (name: string, password: string) => request<Account[]>("POST", "/api/auth/accounts", { name, password }),

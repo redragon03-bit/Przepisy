@@ -136,6 +136,40 @@ def test_powershell_odpowiedniki():
         assert narzedzie("powershell", {"command": cmd}) is None, cmd
 
 
+def test_powloka_claude_code_powershell():
+    # Narzędzie Claude Code nazywa się „PowerShell” (wielka litera) - te same zakazy co w Bash
+    for nazwa in ("PowerShell", "POWERSHELL", "BASH"):
+        assert narzedzie(nazwa, {"command": "git reset --hard"}) == "deny", nazwa
+        assert narzedzie(nazwa, {"command": "git push origin main"}) == "deny", nazwa
+        assert narzedzie(nazwa, {"command": "Get-Content .env"}) == "deny", nazwa
+        assert narzedzie(nazwa, {"command": "git push origin feature/x"}) == "ask", nazwa
+        assert narzedzie(nazwa, {"command": "git status"}) is None, nazwa
+
+
+def test_uprawnienia_copilota_to_nie_push():
+    # Start przeglądu Copilota z CLAUDE.md: lista zakazów i słowo „main” w treści zadania
+    start = (
+        'hc run --bg --name review-copilot copilot "--allow-tool=shell(git:*)" '
+        '"--deny-tool=shell(git push)" "--deny-tool=shell(git commit)" '
+        '-i "Sprawdź zmiany z git diff main...HEAD, bez łączenia && ani potokiem"'
+    )
+    for nazwa in ("Bash", "PowerShell"):
+        assert narzedzie(nazwa, {"command": start}) is None, nazwa
+    # Prawdziwy push dalej łapany, także obok uprawnień
+    assert bash(start + " ; git push origin main")[0] == "deny"
+    assert bash("git push origin main \"--deny-tool=shell(git push)\"")[0] == "deny"
+    # Bez cudzysłowu PowerShell wykonałby nawias - tego nie wycinamy
+    assert narzedzie("PowerShell", {"command": "echo --deny-tool=shell(git push origin main)"}) == "deny"
+    # Podstawienie polecenia w środku też nie jest „uprawnieniem”
+    assert bash('echo "--deny-tool=shell($(git push origin main))"')[0] == "deny"
+    # Cudzysłów doklejony do poprzedniego napisu: w PowerShell nawias byłby poza cudzysłowem
+    sklejone = 'Write-Output "a"--deny-tool=shell(git push origin main)" "'
+    assert narzedzie("PowerShell", {"command": sklejone}) == "deny"
+    # Zgoda dla Copilota tylko na odczyt gita - inna zgoda to nie „bezpieczny tekst”
+    assert bash('copilot "--allow-tool=shell(git push --force)"')[0] == "deny"
+    assert bash('copilot "--allow-tool=shell(git:*)" "--deny-tool=shell(git push)"') is None
+
+
 def test_copilot_pliki_env():
     assert narzedzie("view", {"path": r"C:\projekty\Przepisy\nie-ma-takiego\.env"}) == "deny"
     assert narzedzie("view", {"path": r"C:\projekty\Przepisy\.env.example"}) is None

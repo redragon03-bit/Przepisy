@@ -26,16 +26,17 @@ i zgłoś to.
    (mało przycisków, pułapki Safari, style tylko w `src/styles.css`).
 2. Odtwórz problem w widoku iPhone 13 i zrób zrzut **przed** (sposób uruchomienia jak
    w `.claude/agents/tester-iphone.md`). Jeśli nie umiesz odtworzyć - zatrzymaj się
-   i zgłoś to, nie zgaduj. Gdy backend w ogóle nie startuje lokalnie (np. Windows blokuje
-   bibliotekę `lxml`), pomiń zrzuty i lokalne e2e, napisz w raporcie `ZRZUTY: brak (środowisko)`;
-   test e2e sprawdzi CI.
+   i zgłoś to, nie zgaduj. Backend i e2e uruchamiasz z Pythona `<venv>` (ścieżka Pythona z zależnościami backendu: CLAUDE.md, „Kto za co odpowiada”; orkiestrator podaje ją w zadaniu).
+   Gdy mimo to backend nie startuje, pomiń zrzuty i lokalne e2e, napisz w raporcie
+   `ZRZUTY: brak (środowisko)`; test e2e sprawdzi CI.
 3. Najpierw dopisz test e2e w `frontend/e2e/app.spec.ts`, który teraz nie przechodzi.
 4. Zrób najmniejszą zmianę, po której test przechodzi. Edytuj tylko pliki związane
    z zadaniem.
-5. Zrzut **po**. Zrzuty zapisz w `/mnt/project-files/zespol/<krótka-nazwa>/`
-   (gdy katalog nie istnieje lokalnie - w `frontend/test-results/zespol/`).
-6. Podbij `version:` w `ha-addon/config.yaml` według `.claude/skills/wydanie-dodatku/SKILL.md`
-   (numer podaje orkiestrator - nie wybieraj sam).
+5. Zrzut **po**. Zrzuty zapisz w `frontend/test-results/zespol/<krótka-nazwa>/` w swoim
+   worktree (folder jest w `.gitignore`, orkiestrator pokaże je Dariuszowi).
+6. Podbij `version:` w `ha-addon/config.yaml` i dopisz na górze `ha-addon/CHANGELOG.md`
+   sekcję `## X.Y.Z` (1-3 punkty, co Dariusz zobaczy w aplikacji) według
+   `.claude/skills/wydanie-dodatku/SKILL.md`. Numer podaje orkiestrator - nie wybieraj sam.
 7. Szybkie kontrole tego, czego dotknąłeś: `npm run lint`, `npm run build`, ten jeden test e2e.
 8. Commit po polsku z wersją w nawiasie, np. `Lista: powrót w to samo miejsce (0.9.7)`.
 
@@ -45,7 +46,8 @@ i zgłoś to.
 - Nie dodawaj zależności z npm/pip, nie zmieniaj `package-lock.json` ani `requirements*.txt`.
 - Nie zmieniaj `backend/app/models.py`, `database.py` ani schematu bazy - to wymaga zgody
   Dariusza; zgłoś potrzebę orkiestratorowi.
-- Nie ruszaj `.github/`, `.claude/`, `Dockerfile`, `ha-addon/` poza linią `version:`.
+- Nie ruszaj `.github/`, `.claude/`, `Dockerfile`, `ha-addon/` poza linią `version:` w
+  `config.yaml` i nową sekcją na górze `CHANGELOG.md`.
 - Nie pushuj, nie twórz PR, nie wywołuj narzędzi Home Assistant - to robi orkiestrator.
 - Nie scalaj PR i nie aktualizuj dodatku w HA. O scaleniu decyduje Dariusz, pyta go orkiestrator.
 - Nie uruchamiaj innych agentów (także gdy działasz w osobnym terminalu `hc`).

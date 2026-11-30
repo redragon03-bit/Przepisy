@@ -392,7 +392,7 @@ test("plan: porcje przeliczają listę zakupów", async ({ page }) => {
   await server.post("/api/plan", { data: { day, recipe_id: recipe.id } });
   await login(page);
   await page.getByRole("button", { name: "Więcej" }).click();
-  await page.getByRole("link", { name: "Plan" }).click();
+  await page.locator(".sheet-tile", { hasText: "Plan" }).click();
   await page.getByRole("button", { name: "Liczba porcji" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "8", exact: true }).click();
   await expect(page.getByRole("button", { name: "Liczba porcji" }).first()).toHaveText("8 por.");
@@ -433,7 +433,7 @@ test("plan: tydzień od dziś, minione dni zwinięte, przepis dodaje się z pane
   // Przy otwartym panelu „Więcej” wyróżniona jest tylko ta zakładka
   await expect(page.locator(".tabbar .active")).toHaveCount(1);
   await expect(page.locator(".tabbar .active")).toHaveText(/Więcej/);
-  await page.getByRole("link", { name: "Plan" }).click();
+  await page.locator(".sheet-tile", { hasText: "Plan" }).click();
   await expect(page.locator(".tabbar .active")).toHaveText(/Więcej/);
   const weekday = (new Date().getDay() + 6) % 7; // 0 = poniedziałek
   // Pierwsza karta to dziś; minione dni w jednym wierszu
@@ -763,6 +763,37 @@ test("konta: właściciel dodaje domownika, a ten widzi przepisy, ale zmienia ty
   await page.screenshot({ path: "test-results/konta-domownik.png" });
   await page.getByRole("button", { name: "‹ Wróć" }).click();
   await page.getByRole("button", { name: /^Wyloguj/ }).click();
+  await expect(page.getByRole("button", { name: "Zaloguj" })).toBeVisible();
+});
+
+test("po wygaśnięciu sesji inna osoba na tym telefonie nie widzi cudzych danych", async ({ page, context }) => {
+  const konto = await server.post("/api/auth/accounts", { data: { name: "Zosia", password: "zosia123" } });
+  expect([200, 201, 400, 409]).toContain(konto.status()); // 400/409 = konto już jest (ponowiony test)
+  await login(page);
+  // Dane właściciela zapamiętane w telefonie i ustawienie samego telefonu
+  await page.evaluate(() => {
+    localStorage.setItem("chat-messages", JSON.stringify([{ role: "user", text: "tajny przepis" }]));
+    localStorage.setItem("screen-cache:plan", "{}");
+    localStorage.setItem("ui-scale", "110");
+  });
+  // Sesja wygasła (bez wylogowania) i loguje się domownik
+  await context.clearCookies();
+  await page.reload();
+  await page.getByPlaceholder("Nazwa konta").fill("Zosia");
+  await page.getByPlaceholder("Hasło").fill("zosia123");
+  await page.getByRole("button", { name: "Zaloguj" }).click();
+  await expect(page.getByRole("heading", { name: "Przepisy" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("personal-owner"))).toMatch(/^user:\d+$/);
+  expect(await page.evaluate(() => localStorage.getItem("chat-messages"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("screen-cache:plan"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("ui-scale"))).toBe("110");
+  // Zwykłe wylogowanie: dane Zosi znikają, a aplikacja wraca do logowania od zera
+  await page.evaluate(() => localStorage.setItem("chat-messages", "[]"));
+  await page.goto("/ustawienia");
+  await page.getByRole("button", { name: /^Wyloguj/ }).click();
+  await expect(page.getByRole("button", { name: "Zaloguj" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("chat-messages"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("personal-owner"))).toBeNull();
 });
 
 test("ustawienia: krótka lista grup, wejście do podstrony i powrót", async ({ page }) => {

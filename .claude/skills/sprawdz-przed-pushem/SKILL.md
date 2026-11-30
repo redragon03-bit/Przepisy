@@ -6,6 +6,7 @@ description: Uruchamia lokalnie te same kontrole co CI projektu Przepisy (ruff, 
 # Kontrole przed pushem (jak w .github/workflows/ci.yml)
 
 Uruchamiaj od góry; zatrzymaj się na pierwszym błędzie i napraw go, zanim pójdziesz dalej.
+(Bramka `straznik-weryfikacji` robi inaczej: zbiera wyniki wszystkich kontroli.)
 
 ## Backend (`backend/`)
 
@@ -36,12 +37,13 @@ npm run build         # tsc --noEmit + vite build
 ```bash
 cd frontend
 npm run build
-PYTHON=python CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e
+PYTHON=<venv> npm run test:e2e
 ```
 
-- W kontenerze Claude Code Chromium jest już zainstalowany: **nie** uruchamiaj
-  `playwright install`, tylko podaj `CHROMIUM_PATH=/opt/pw-browsers/chromium`.
-- `PYTHON` musi wskazywać Pythona z zainstalowanym `backend/requirements.txt`.
+- `PYTHON` musi wskazywać Pythona z zainstalowanym `backend/requirements.txt`. Na laptopie
+  Dariusza to `<venv>` z CLAUDE.md („Kto za co odpowiada”), w chmurze zwykle `python`.
+- Gdy brak przeglądarki: `npx playwright install chromium` (w kontenerze z gotowym Chromium
+  zamiast tego `CHROMIUM_PATH=<ścieżka>`).
 - Chromium bez okna nie wysyła `blur` - w testach używaj zdarzenia `focusout`.
 - Service worker jest w testach zablokowany (`serviceWorkers: "block"`).
 - Przy błędzie w CI ślady i zrzuty są w artefakcie `e2e-test-results` w zakładce Actions.
