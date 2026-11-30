@@ -146,6 +146,7 @@ function SettingsHome({ auth, onLogout }: Props) {
           Wyloguj ({auth.user_name})
         </button>
       )}
+      {__APP_VERSION__ && <p className="muted small settings-version">Smocza strawa {__APP_VERSION__}</p>}
     </>
   );
 }

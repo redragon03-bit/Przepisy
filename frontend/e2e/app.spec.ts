@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, Page, request, Route, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 // Główne ścieżki aplikacji na ekranie telefonu. Dane tworzymy przez API (szybciej niż klikając).
 let server: APIRequestContext;
@@ -145,6 +146,13 @@ test("lista zakupów: działy sklepu, odhaczanie i czyszczenie z „Cofnij”", 
   expect(toast.y + toast.height).toBeLessThanOrEqual(tabbar.y);
   expect(toast.y).toBeGreaterThan(header.y + header.height);
   await page.screenshot({ path: "test-results/zakupy-toast.png" });
+  // Kupione też są w działach sklepu, jak lista do kupienia
+  await page.getByText("2 pomidory").click();
+  await expect(page.locator("h3.aisle-sub")).toHaveCount(2);
+  const kupioneNabial = page.locator("section", { has: page.locator("h3.aisle-sub", { hasText: "Nabiał i jajka" }) });
+  await expect(kupioneNabial).toContainText("mleko");
+  await expect(page.locator("section", { has: page.locator("h3.aisle-sub", { hasText: "Warzywa i owoce" }) })).toContainText("2 pomidory");
+  await page.screenshot({ path: "test-results/zakupy-kupione-dzialy.png", fullPage: true });
   // Bez menu „⋯” - „Wyczyść listę” widać od razu na dole listy
   await expect(page.getByRole("button", { name: "Opcje listy" })).toHaveCount(0);
   await page.getByRole("button", { name: "Usuń kupione" }).click();
@@ -794,6 +802,19 @@ test("po wygaśnięciu sesji inna osoba na tym telefonie nie widzi cudzych danyc
   await expect(page.getByRole("button", { name: "Zaloguj" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("chat-messages"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("personal-owner"))).toBeNull();
+});
+
+test("ustawienia: numer wersji aplikacji na samym dole", async ({ page }) => {
+  const version = /^version:\s*"([^"]+)"/m.exec(readFileSync(new URL("../../ha-addon/config.yaml", import.meta.url), "utf-8"))?.[1];
+  expect(version).toBeTruthy();
+  await login(page);
+  await page.goto("/ustawienia");
+  const label = page.locator(".settings-version");
+  await expect(label).toHaveText(`Smocza strawa ${version}`);
+  // Na samym dole: pod przyciskiem wylogowania
+  const logout = await page.getByRole("button", { name: /^Wyloguj/ }).boundingBox();
+  const box = await label.boundingBox();
+  expect(box!.y).toBeGreaterThan(logout!.y);
 });
 
 test("ustawienia: krótka lista grup, wejście do podstrony i powrót", async ({ page }) => {

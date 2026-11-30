@@ -212,7 +212,11 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
     );
   const open = items.filter((i) => !i.checked);
   const done = items.filter((i) => i.checked);
-  const aisles = [...new Map(open.map((i) => [i.aisle, i.aisle_order])).entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name);
+  // Działy sklepu w kolejności alejek - te same dla listy do kupienia i kupionych
+  const aislesOf = (list: ShoppingItem[]) =>
+    [...new Map(list.map((i) => [i.aisle, i.aisle_order])).entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name);
+  const aisles = aislesOf(open);
+  const doneAisles = aislesOf(done);
   const notInHa = open.some((i) => !i.in_ha && i.id > 0);
 
   const row = (item: ShoppingItem) => (
@@ -308,7 +312,12 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
                   Usuń kupione
                 </button>
               </div>
-              <ul className="checklist shopping">{done.map(row)}</ul>
+              {doneAisles.map((name) => (
+                <section key={name}>
+                  <h3 className="aisle aisle-sub">{name}</h3>
+                  <ul className="checklist shopping">{done.filter((i) => i.aisle === name).map(row)}</ul>
+                </section>
+              ))}
             </>
           )}
           {/* Podpowiedź o gestach tylko przy krótkiej liście, póki ktoś nie użyje gestu */}

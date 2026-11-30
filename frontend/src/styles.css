@@ -3739,3 +3739,20 @@ body:has(.fab) .back-to-top {
   font-size: 30px;
   font-weight: 500;
 }
+
+/* Numer wersji na dole Ustawień */
+.settings-version {
+  text-align: center;
+  /* dolny odstęp i bezpieczną strefę daje już .page */
+  margin: 24px 0 0;
+}
+
+/* Działy w „Kupione - już w domu”: mniejszy nagłówek pod nagłówkiem sekcji */
+h3.aisle-sub {
+  margin: 0.6rem 0 0.25rem;
+  color: var(--muted);
+  font-size: calc(12px * var(--s-title));
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
