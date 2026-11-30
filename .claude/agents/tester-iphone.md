@@ -11,17 +11,17 @@ Uruchomienie:
 
 1. `cd frontend && npm ci && npm run build`
 2. Backend na pustej bazie, w tle:
-   `cd backend && DATA_DIR=$(mktemp -d) APP_PASSWORD=test YTDLP_AUTO_UPDATE=false STATIC_DIR=../frontend/dist python -m uvicorn app.main:app --port 8765`
+   `cd backend && DATA_DIR=$(mktemp -d) APP_PASSWORD=test YTDLP_AUTO_UPDATE=false STATIC_DIR=../frontend/dist <venv> -m uvicorn app.main:app --port 8765`
+   (`<venv>`: Python z zależnościami backendu, CLAUDE.md, „Kto za co odpowiada”)
    i poczekaj na `http://127.0.0.1:8765/api/health`.
-3. Skrypt Playwright (Node): `require('playwright')`, `chromium.launch()` (w kontenerze
-   Claude Code bez instalowania przeglądarki; w razie potrzeby
-   `executablePath: '/opt/pw-browsers/chromium'`), kontekst z `devices['iPhone 13']`.
+3. Skrypt Playwright (Node) w `frontend`: `require('playwright')`, `chromium.launch()`
+   (gdy brak przeglądarki: `npx playwright install chromium`), kontekst z `devices['iPhone 13']`.
    Zaloguj się hasłem `test`. Dane testowe dodaj przez API (`/docs` pokazuje endpointy),
    z nagłówkiem `X-App-Password: test`.
 
 Przejdź scenariusz z zadania krok po kroku. Przy każdym ważnym kroku zrób zrzut
 (`fullPage` tylko gdy potrzebny). Zrzuty, które ma zobaczyć Dariusz, zapisz w
-`/mnt/project-files/` w podkatalogu z nazwą zadania.
+`frontend/test-results/tester/<nazwa-zadania>/` (folder jest w `.gitignore`).
 
 Sprawdzaj szczególnie: przewijanie i powrót (pozycja, filtry), dolny pasek zakładek
 i bezpieczne strefy ekranu, czy klawiatura nie zasłania pól, czytelność formularzy,

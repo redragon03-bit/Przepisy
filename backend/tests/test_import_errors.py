@@ -8,12 +8,12 @@ import pytest
 from app.services import fetcher
 
 
-def _proxy_error(self, url, **kwargs):
+def _proxy_error(self, *args, **kwargs):
     raise httpx.ProxyError("407 Proxy Authentication Required")
 
 
 def test_connection_error_is_readable(monkeypatch, caplog):
-    monkeypatch.setattr(httpx.Client, "get", _proxy_error)
+    monkeypatch.setattr(httpx.Client, "stream", _proxy_error)
     with caplog.at_level(logging.WARNING, logger="app.services.fetcher"), pytest.raises(fetcher.FetchError) as err:
         fetcher.fetch_html("https://example.com/przepis")
     assert str(err.value) == "Strona nie odpowiada – spróbuj później."
@@ -21,7 +21,7 @@ def test_connection_error_is_readable(monkeypatch, caplog):
 
 
 def test_failed_import_job_has_readable_error(client, monkeypatch):
-    monkeypatch.setattr(httpx.Client, "get", _proxy_error)
+    monkeypatch.setattr(httpx.Client, "stream", _proxy_error)
     job = client.post("/api/imports/url", json={"url": "https://example.com/przepis"}).json()
     job = client.get(f"/api/imports/{job['id']}").json()
     assert job["status"] == "failed"

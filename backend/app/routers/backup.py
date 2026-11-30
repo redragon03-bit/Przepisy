@@ -63,6 +63,8 @@ def restore_backup(file: UploadFile):
     """Przywraca bazę i zdjęcia z pobranej wcześniej kopii ZIP (obecne dane trafiają do kopii automatycznych)."""
     with tempfile.TemporaryDirectory() as tmp:
         zip_path = Path(tmp) / "kopia.zip"
+        if (file.size or 0) > backup.MAX_RESTORE_BYTES:
+            raise HTTPException(413, "Kopia jest za duża do przywrócenia.")
         with zip_path.open("wb") as out:
             shutil.copyfileobj(file.file, out)
         try:

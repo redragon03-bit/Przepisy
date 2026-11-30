@@ -117,9 +117,14 @@ PYTAJ_BASH = [
     ),
 ]
 
-# Narzędzia powłoki: Claude Code (Bash) i Copilot (powershell/bash; write_* wpisuje
-# tekst do już otwartej powłoki, więc to też polecenie)
-POWLOKI = {"Bash", "powershell", "bash", "write_powershell", "write_bash"}
+# Narzędzia powłoki: Claude Code (Bash, PowerShell) i Copilot (powershell/bash; write_*
+# wpisuje tekst do już otwartej powłoki, więc to też polecenie). Nazwy porównujemy bez
+# wielkości liter: narzędzie Claude Code to „PowerShell”, a Copilota „powershell”.
+POWLOKI = {"bash", "powershell", "write_powershell", "write_bash"}
+# Uprawnienia Copilota w cudzysłowie, np. "--deny-tool=shell(git push)" (CLAUDE.md, przegląd
+# Copilota). To tekst argumentu, nie polecenie, więc nie może wywołać reguł o pushu. Tylko w
+# cudzysłowie i bez $ ani backticka: bez cudzysłowu PowerShell wykonałby nawias jako polecenie.
+UPRAWNIENIE_COPILOTA = re.compile(r"""(["'])--(allow|deny)-tool=shell\([^()$`"'\n]*\)\1""")
 # Narzędzia plikowe: Claude Code (Read/Edit/Write) i Copilot (view/edit/create,
 # apply_patch, wyszukiwanie rg/grep/glob)
 PLIKOWE = {"Read", "Edit", "Write", "view", "edit", "create", "apply_patch", "rg", "grep", "glob"}
@@ -360,10 +365,11 @@ def sprawdz(dane):
             "dodatków HA nie mogą nigdzie wyjść.",
         )
 
-    if narzedzie in POWLOKI:
+    if narzedzie.lower() in POWLOKI:
         polecenie = ""
         if isinstance(wejscie, dict):
             polecenie = str(wejscie.get("command") or wejscie.get("input") or "")
+        polecenie = UPRAWNIENIE_COPILOTA.sub(" ", polecenie)
         for wzor, powod in ZAKAZANE_BASH:
             if re.search(wzor, polecenie, re.IGNORECASE):
                 return (

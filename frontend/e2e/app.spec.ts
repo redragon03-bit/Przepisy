@@ -765,6 +765,31 @@ test("konta: właściciel dodaje domownika, a ten widzi przepisy, ale zmienia ty
   await page.getByRole("button", { name: /^Wyloguj/ }).click();
 });
 
+test("po wygaśnięciu sesji inna osoba na tym telefonie nie widzi cudzych danych", async ({ page, context }) => {
+  const konto = await server.post("/api/auth/accounts", { data: { name: "Zosia", password: "zosia123" } });
+  expect([200, 201, 400, 409]).toContain(konto.status()); // 400/409 = konto już jest (ponowiony test)
+  await login(page);
+  // Dane właściciela zapamiętane w telefonie i ustawienie samego telefonu
+  await page.evaluate(() => {
+    localStorage.setItem("chat-messages", JSON.stringify([{ role: "user", text: "tajny przepis" }]));
+    localStorage.setItem("screen-cache:plan", "{}");
+    localStorage.setItem("ui-scale", "110");
+  });
+  // Sesja wygasła (bez wylogowania) i loguje się domownik
+  await context.clearCookies();
+  await page.reload();
+  await page.getByPlaceholder("Nazwa konta").fill("Zosia");
+  await page.getByPlaceholder("Hasło").fill("zosia123");
+  await page.getByRole("button", { name: "Zaloguj" }).click();
+  await expect(page.getByRole("heading", { name: "Przepisy" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("personal-owner"))).toBe("Zosia");
+  expect(await page.evaluate(() => localStorage.getItem("chat-messages"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("screen-cache:plan"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("ui-scale"))).toBe("110");
+  await page.goto("/ustawienia");
+  await page.getByRole("button", { name: /^Wyloguj/ }).click();
+});
+
 test("ustawienia: krótka lista grup, wejście do podstrony i powrót", async ({ page }) => {
   await login(page);
   await page.getByRole("button", { name: "Więcej" }).click();

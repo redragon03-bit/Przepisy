@@ -19,7 +19,7 @@ Główne urządzenie: iPhone 13, Safari, aplikacja dodana do ekranu głównego.
 
 1. **Odtwórz problem** w widoku iPhone 13 (Playwright, `devices["iPhone 13"]`):
    zbuduj frontend, uruchom backend na pustej bazie i zrób zrzut przed zmianą
-   (`deviceScaleFactor` z urządzenia; zrzut dla Dariusza zapisz w `/mnt/project-files/`).
+   (`deviceScaleFactor` z urządzenia; zrzut dla Dariusza zapisz w `frontend/test-results/`, folder jest w `.gitignore`).
    Jeśli Dariusz przysłał zrzut, porównaj z nim.
 2. Znajdź komponent: `frontend/src/pages/*Page.tsx`, wspólne części w `components/`,
    logika w `lib/` (np. `navigation.ts`, `useEdgeSwipeBack.ts`, `offlineShopping.ts`).

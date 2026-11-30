@@ -1,6 +1,6 @@
 import { MouseEvent, useEffect, useLayoutEffect, useState } from "react";
 import { NavLink, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
-import { api, AuthStatus, savedAuth, saveAuth, setUnauthorizedHandler } from "./api";
+import { api, AuthStatus, claimPersonalData, savedAuth, saveAuth, setUnauthorizedHandler } from "./api";
 import BackToTop from "./components/BackToTop";
 import { LoadingScreen } from "./components/Loading";
 import ServerDownScreen from "./components/ServerDownScreen";
@@ -79,6 +79,11 @@ export default function App() {
   }, [authenticated]);
   const refreshAuth = () =>
     api.authStatus().then((status) => {
+      // Zalogował się ktoś inny niż właściciel danych w telefonie - czysta aplikacja
+      if (claimPersonalData(status)) {
+        window.location.reload();
+        return;
+      }
       setAuth(status);
       saveAuth(status);
       // Przepisy z planu na tydzień trafiają do pamięci telefonu - do gotowania bez internetu.

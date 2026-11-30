@@ -44,7 +44,20 @@ def _get(url: str, max_bytes: int) -> httpx.Response:
     try:
         with httpx.Client(headers=HEADERS, follow_redirects=True, timeout=20,
                           event_hooks={"request": [_only_internet]}) as client:
-            response = client.get(url)
+            # Strumieniowo: za duży plik przerywamy w trakcie, zanim zajmie pamięć dodatku
+            with client.stream("GET", url) as streamed:
+                if int(streamed.headers.get("content-length") or 0) > max_bytes:
+                    raise FetchError("Plik jest za duży")
+                body = bytearray()
+                for chunk in streamed.iter_bytes():
+                    body.extend(chunk)
+                    if len(body) > max_bytes:
+                        raise FetchError("Plik jest za duży")
+            # Treść jest już rozpakowana (gzip), więc bez nagłówków o kompresji i długości
+            headers = [(k, v) for k, v in streamed.headers.multi_items()
+                       if k.lower() not in ("content-encoding", "content-length")]
+            response = httpx.Response(streamed.status_code, headers=headers,
+                                      content=bytes(body), request=streamed.request)
     except httpx.HTTPError as exc:
         # Nazwa wyjątku (np. ProxyError) nic nie mówi użytkownikowi - szczegóły tylko do logu
         log.warning("Pobieranie %s nie powiodło się: %s: %s", url, exc.__class__.__name__, exc)
@@ -54,8 +67,6 @@ def _get(url: str, max_bytes: int) -> httpx.Response:
             f"Strona odpowiedziała błędem {response.status_code}. "
             "Może blokuje roboty albo wymaga logowania - spróbuj wrzucić screen."
         )
-    if len(response.content) > max_bytes:
-        raise FetchError("Plik jest za duży")
     return response
 
 

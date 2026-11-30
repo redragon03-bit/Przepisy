@@ -8,8 +8,9 @@ description: Analiza aplikacji Przepisy - przegląd luk wobec innych aplikacji z
 Wcześniejsze analizy (sprawdź je, żeby nie powtarzać zrobionych punktów):
 - Usprawnienia, 2026-10-23: sekcje 1-5 wdrożone w 0.5.0 i 0.6.0.
 - Luki wobec rynku, 2026-10-28: P1+P2 w 0.7.0, P3 w 0.8.0.
-- Plan odtworzenia funkcji w stylu Cookpad (REA): `/mnt/project-files/rea/`.
-- Pierwotna architektura: `/mnt/project-files/analiza/analiza-i-architektura.md`.
+- Propozycje rozwoju: `docs/sugestie-rozwoju.md`.
+- Dawne dokumenty (plan w stylu Cookpad, pierwotna architektura) zostały w starym środowisku
+  i nie ma ich w repo - nie szukaj ich.
 
 ## Ograniczenia, których analiza musi się trzymać
 

@@ -2,11 +2,17 @@
 
 ## Dwa tryby pracy: Herdr i szybki
 
-Na początku sprawdź, gdzie działasz: `command -v hc`.
+Na początku sprawdź, gdzie działasz: `command -v hc`. Gdy nic nie zwraca, sprawdź jeszcze
+`ls C:/Users/dariu/AppData/Local/Programs/herdr-core/hc.exe`: aplikacja Claude na laptopie
+Darka potrafi nie mieć `hc`, `agy` ani `gh` w PATH, choć są zainstalowane. Wtedy to tryb Herdr:
+na początku każdego polecenia Bash dopisz
+`export PATH="/c/Users/dariu/AppData/Local/Programs/herdr-core:/c/Users/dariu/AppData/Local/agy/bin:/c/Program Files/GitHub CLI:$PATH";`
+(zmienne nie przechodzą między wywołaniami).
 
 - **Tryb Herdr** (laptop Darka, `hc` jest): pełny przebieg z „Praca zespołowa” i
   „Kto za co odpowiada” poniżej. To domyślna droga dla większych zmian.
-- **Szybki tryb** (`hc` nie ma: Claude desktop, claude.ai, sesja w chmurze). Darek zleca coś na
+- **Szybki tryb** (`hc` nie ma ani w PATH, ani pod ścieżką wyżej: claude.ai, sesja w chmurze,
+  inny komputer). Darek zleca coś na
   szybko z telefonu. Wtedy:
   1. Pracuj według GEMINI.md: gałąź `feature/<nazwa>` od `origin/main`, wersja dodatku według
      „Wydanie nowej wersji dodatku” (punkty 1–4).
