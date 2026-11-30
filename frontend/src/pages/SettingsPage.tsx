@@ -11,7 +11,6 @@ import { useGoBack } from "../lib/navigation";
 import { usePromoBadges } from "../lib/promoBadges";
 import { loadTheme, themeById } from "../lib/theme";
 import { DEFAULT_SCALES, loadScales, scalesSummary } from "../lib/uiScale";
-import { APP_VERSION } from "../lib/version";
 
 type Props = { auth: AuthStatus; onLogout: () => void };
 
@@ -147,7 +146,7 @@ function SettingsHome({ auth, onLogout }: Props) {
           Wyloguj ({auth.user_name})
         </button>
       )}
-      {APP_VERSION && <p className="muted small settings-version">Smocza strawa {APP_VERSION}</p>}
+      {__APP_VERSION__ && <p className="muted small settings-version">Smocza strawa {__APP_VERSION__}</p>}
     </>
   );
 }

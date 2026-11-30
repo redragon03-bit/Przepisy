@@ -2,7 +2,17 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// Numer wersji dodatku z ha-addon/config.yaml (w obrazie Dockera plik leży w /ha-addon).
+// Do aplikacji trafia sam numer, nie cały plik. node:fs przez zmienną: projekt nie ma typów Node.
+const nodeFs = "node:fs";
+const { existsSync, readFileSync } = await import(nodeFs);
+const configFile = new URL("../ha-addon/config.yaml", import.meta.url);
+const appVersion: string = existsSync(configFile)
+  ? (/^version:\s*"([^"]+)"/m.exec(readFileSync(configFile, "utf-8"))?.[1] ?? "")
+  : "";
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   plugins: [
     react(),
     // PWA: manifest (ikona, nazwa na ekranie głównym) + service worker (szybsze ładowanie)

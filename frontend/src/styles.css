@@ -3743,5 +3743,6 @@ body:has(.fab) .back-to-top {
 /* Numer wersji na dole Ustawień */
 .settings-version {
   text-align: center;
-  margin: 24px 0 calc(16px + env(safe-area-inset-bottom));
+  /* dolny odstęp i bezpieczną strefę daje już .page */
+  margin: 24px 0 0;
 }

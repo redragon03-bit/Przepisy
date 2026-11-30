@@ -8,7 +8,8 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
-# Numer wersji do napisu na dole Ustawień (vite.config.ts czyta ../ha-addon/config.yaml)
+# Numer wersji do napisu na dole Ustawień (vite.config.ts czyta ../ha-addon/config.yaml,
+# czyli /ha-addon/config.yaml przy WORKDIR /frontend)
 COPY ha-addon/config.yaml /ha-addon/config.yaml
 RUN npm run build
 
