@@ -3751,9 +3751,8 @@ body:has(.fab) .back-to-top {
 h3.aisle-sub {
   margin: 0.6rem 0 0.25rem;
   color: var(--muted);
-  font-size: calc(11px * var(--s-title));
+  font-size: calc(12px * var(--s-title));
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  opacity: 0.85;
 }

@@ -7,9 +7,10 @@ import { VitePWA } from "vite-plugin-pwa";
 const nodeFs = "node:fs";
 const { existsSync, readFileSync } = await import(nodeFs);
 const configFile = new URL("../ha-addon/config.yaml", import.meta.url);
-const appVersion: string = existsSync(configFile)
-  ? (/^version:\s*"([^"]+)"/m.exec(readFileSync(configFile, "utf-8"))?.[1] ?? "")
-  : "";
+// Brak pliku albo numeru przerywa budowanie - inaczej napis w Ustawieniach zniknąłby po cichu
+if (!existsSync(configFile)) throw new Error(`Brak ${configFile.pathname} - numer wersji do Ustawień`);
+const appVersion: string = /^version:\s*"([^"]+)"/m.exec(readFileSync(configFile, "utf-8"))?.[1] ?? "";
+if (!appVersion) throw new Error("Brak linii version: \"X.Y.Z\" w ha-addon/config.yaml");
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
