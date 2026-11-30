@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, Page, request, Route, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 // Główne ścieżki aplikacji na ekranie telefonu. Dane tworzymy przez API (szybciej niż klikając).
 let server: APIRequestContext;
@@ -794,6 +795,19 @@ test("po wygaśnięciu sesji inna osoba na tym telefonie nie widzi cudzych danyc
   await expect(page.getByRole("button", { name: "Zaloguj" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("chat-messages"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("personal-owner"))).toBeNull();
+});
+
+test("ustawienia: numer wersji aplikacji na samym dole", async ({ page }) => {
+  const version = /^version:\s*"([^"]+)"/m.exec(readFileSync(new URL("../../ha-addon/config.yaml", import.meta.url), "utf-8"))?.[1];
+  expect(version).toBeTruthy();
+  await login(page);
+  await page.goto("/ustawienia");
+  const label = page.locator(".settings-version");
+  await expect(label).toHaveText(`Smocza strawa ${version}`);
+  // Na samym dole: pod przyciskiem wylogowania
+  const logout = await page.getByRole("button", { name: /^Wyloguj/ }).boundingBox();
+  const box = await label.boundingBox();
+  expect(box!.y).toBeGreaterThan(logout!.y);
 });
 
 test("ustawienia: krótka lista grup, wejście do podstrony i powrót", async ({ page }) => {

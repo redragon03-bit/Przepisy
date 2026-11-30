@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.30.0
+
+- Ustawienia: na samym dole szarym tekstem numer wersji aplikacji (np. „Smocza strawa 0.30.0”).
+
 ## 0.29.3
 
 - Bezpieczeństwo: za duża strona, zdjęcie albo kopia ZIP są odrzucane, zanim zapchają pamięć lub dysk dodatku; yt-dlp aktualizuje się tylko do wydań starszych niż 3 dni, sprawdzonych skrótem.

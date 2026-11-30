@@ -8,6 +8,8 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# Numer wersji do napisu na dole Ustawień (vite.config.ts czyta ../ha-addon/config.yaml)
+COPY ha-addon/config.yaml /ha-addon/config.yaml
 RUN npm run build
 
 # --- Etap 2: backend w Pythonie + gotowy frontend ---

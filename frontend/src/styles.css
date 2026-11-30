@@ -3739,3 +3739,9 @@ body:has(.fab) .back-to-top {
   font-size: 30px;
   font-weight: 500;
 }
+
+/* Numer wersji na dole Ustawień */
+.settings-version {
+  text-align: center;
+  margin: 24px 0 calc(16px + env(safe-area-inset-bottom));
+}
