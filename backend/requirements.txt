@@ -5,7 +5,7 @@ python-multipart==0.0.20
 # Baza danych
 SQLAlchemy==2.1.6
 # Konfiguracja z zmiennych środowiskowych
-pydantic-settings==2.7.0
+pydantic-settings==2.16.3
 # Pobieranie i czytanie stron
 httpx==0.28.1
 beautifulsoup4==4.15.0
