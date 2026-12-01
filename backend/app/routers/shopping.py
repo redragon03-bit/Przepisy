@@ -1,10 +1,11 @@
 """API listy zakupów: pozycje z przepisów albo dopisane ręcznie, odhaczanie, wysyłka do HA."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..auth import CurrentUser, current_user, owned, require_auth, require_owner
-from ..database import get_db
+from ..database import fold, get_db
 from ..models import MealPlanEntry, Promotion, Recipe, ShoppingItem
 from ..schemas import (
     PromoHit,
@@ -54,11 +55,36 @@ def _learn_unknown(items: list[ShoppingItemOut], background: BackgroundTasks) ->
     return items
 
 
+def _last_id(db: Session) -> int:
+    return db.query(func.max(ShoppingItem.id)).scalar() or 0
+
+
+def _tidy_and_commit(db: Session, user: CurrentUser, added_after: int | None = None, **kwargs) -> None:
+    """Porządek listy (shopping.tidy), zapis, a dopiero potem zmiany w HA - baza nie czeka na HA."""
+    _removed, ha_changes = shopping.tidy(db, user, added_after, **kwargs)
+    db.commit()
+    shopping.update_in_home_assistant(ha_changes)
+
+
+def _kept(db: Session, user: CurrentUser, item_id: int, text: str) -> ShoppingItem | None:
+    """Pozycja po porządkach: ta sama albo ta, z którą się połączyła (ten sam tekst, do kupienia)."""
+    item = db.get(ShoppingItem, item_id)
+    if item is not None:
+        return item
+    wanted = " ".join(fold(text).split())
+    return next((i for i in _mine(db, user).filter(ShoppingItem.checked.is_(False)).order_by(ShoppingItem.id)
+                 if " ".join(fold(i.text).split()) == wanted), None)
+
+
 def _get(db: Session, item_id: int, user: CurrentUser) -> ShoppingItem:
     item = db.get(ShoppingItem, item_id)
     if item is None or item.user_id != user.id:
         raise HTTPException(404, "Nie ma takiej pozycji")
     return item
+
+
+def _promos(db: Session) -> list[Promotion]:
+    return [p for p in promotions.current(db) if p.ingredient]
 
 
 @router.get("", response_model=list[ShoppingItemOut])
@@ -67,30 +93,43 @@ def list_items(background: BackgroundTasks, db: Session = Depends(get_db),
     """Najpierw nieodhaczone, potem odhaczone; w kolejności dodania.
 
     Pozycje z działu "Inne" w tle wysyłamy do AI (services/aisle_guess.py) - po odświeżeniu są w swoim dziale.
+    Powtórzenia (np. dopisane wcześniej, przed porządkowaniem) znikają przy odczycie.
     """
+    removed, ha_changes = shopping.tidy(db, user)
+    if removed:
+        db.commit()
+        shopping.update_in_home_assistant(ha_changes)
     return _learn_unknown(_all(db, user), background)
 
 
 @router.post("/sync", response_model=list[ShoppingItemOut], dependencies=[Depends(require_owner)])
 def sync(background: BackgroundTasks, db: Session = Depends(get_db)):
     """Pobiera zmiany z listy w Home Assistant (odhaczenia, nowe pozycje) i zwraca całą listę."""
+    last = _last_id(db)
     try:
         shopping.sync_with_home_assistant(db)
     except shopping.ShoppingError as exc:
         raise HTTPException(502, str(exc)) from exc
-    db.commit()
+    _tidy_and_commit(db, OWNER, added_after=last)
     # Telefon właściciela odświeża listę przez /sync, więc tu też pytamy AI o nieznane działy
     return _learn_unknown(_all(db, OWNER), background)
 
 
 @router.post("", response_model=ShoppingItemOut, status_code=201)
 def add_item(data: ShoppingItemIn, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
+    last = _last_id(db)
     item = ShoppingItem(text=data.text.strip(), user_id=user.id)
     db.add(item)
     # Dopisane do listy = nie ma tego w domu
     shopping.not_bought(db, [item], user)
-    db.commit()
-    return to_out(item)
+    db.flush()
+    item_id, text = item.id, item.text
+    _tidy_and_commit(db, user, added_after=last)
+    # Taka sama pozycja już była do kupienia - oddajemy tę, która została
+    kept = _kept(db, user, item_id, text)
+    if kept is None:
+        raise HTTPException(409, "Lista zmieniła się w międzyczasie - odśwież ją")
+    return to_out(kept)
 
 
 @router.post("/from-recipe", response_model=ShoppingResult)
@@ -99,8 +138,9 @@ def add_from_recipe(data: ShoppingFromRecipe, db: Session = Depends(get_db), use
     if recipe is None:
         raise HTTPException(404, "Nie ma takiego przepisu")
     skipped: list[str] = []
+    last = _last_id(db)
     added = shopping.add_recipe(db, recipe, data.factor, data.skip_staples, skipped, user)
-    db.commit()
+    _tidy_and_commit(db, user, added_after=last)
     return ShoppingResult(added=added, skipped=skipped)
 
 
@@ -111,13 +151,14 @@ def add_from_plan(data: ShoppingFromPlan, db: Session = Depends(get_db), user: C
                                              owned(MealPlanEntry.user_id, user)).all()
     skipped: list[str] = []
     added = 0
+    last = _last_id(db)
     # Dania, których składniki już dodano (drugie stuknięcie), pomijamy - inaczej ilości by się podwoiły
     new = [e for e in entries if not e.in_shopping]
     for entry in new:
         added += shopping.add_recipe(db, entry.recipe, shopping.plan_factor(entry), data.skip_staples, skipped,
                                      user)
         entry.in_shopping = True
-    db.commit()
+    _tidy_and_commit(db, user, added_after=last)
     return ShoppingResult(added=added, skipped=skipped, already=len(entries) - len(new))
 
 
@@ -125,6 +166,7 @@ def add_from_plan(data: ShoppingFromPlan, db: Session = Depends(get_db), user: C
 def update_item(item_id: int, data: ShoppingItemPatch, db: Session = Depends(get_db),
                 user: CurrentUser = Depends(current_user)):
     item = _get(db, item_id, user)
+    fresh: set[int] = set()
     if data.checked is not None and data.checked != item.checked:
         item.checked = data.checked
         # Odhaczone = kupione, jest w domu; odznaczone (pomyłka) - znowu nie ma
@@ -136,9 +178,16 @@ def update_item(item_id: int, data: ShoppingItemPatch, db: Session = Depends(get
             shopping.update_in_home_assistant([(item.ha_text, "completed" if item.checked else "needs_action")])
     if data.text is not None and data.text.strip() and data.text.strip() != item.text:
         rename(item, data.text.strip())
-    db.commit()
+        # Nowa nazwa liczy się jak dopisanie: ten produkt znika z "Kupione"
+        if not item.checked:
+            fresh.add(item.id)
+    text = item.text
+    _tidy_and_commit(db, user, fresh_ids=fresh, prefer=item.id)
+    kept = _kept(db, user, item_id, text)
+    if kept is None:
+        raise HTTPException(409, "Lista zmieniła się w międzyczasie - odśwież ją")
     # Po zmianie nazwy promocje dobieramy od nowa
-    return to_out(item, [p for p in promotions.current(db) if p.ingredient])
+    return to_out(kept, _promos(db))
 
 
 def _same_ingredient(name: str, text: str) -> bool:

@@ -5,9 +5,10 @@ import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
-from ..auth import CurrentUser, current_user, require_auth
+from ..auth import CurrentUser, current_user, owned, require_auth
 from ..config import get_settings
 from ..database import SessionLocal, get_db
 from ..models import MemberPromoFavorite, PromoFavorite, PromoLeaflet, Promotion, Recipe, RecipeIngredient, ShoppingItem
@@ -201,12 +202,24 @@ def add_to_shopping(promo_id: int, db: Session = Depends(get_db), user: CurrentU
         raise HTTPException(404, "Ta promocja już się skończyła")
     # Pieluchy czy płyn do naczyń nie mają składnika - wtedy na liście jest nazwa produktu
     name = promo.ingredient or promo.name.lower()[:200]
+    last = db.query(func.max(ShoppingItem.id)).scalar() or 0
     item = ShoppingItem(name=name, text=f"{promo.name} ({promotions.label(promo)})"[:500], user_id=user.id)
     db.add(item)
     # Dopisane do listy = nie ma tego w domu
     shopping.not_bought(db, [item], user)
+    # Porządek listy: ten produkt znika z "Kupione" (jak przy każdym dopisaniu)
+    db.flush()
+    item_id, text = item.id, item.text
+    _removed, ha_changes = shopping.tidy(db, user, added_after=last)
     db.commit()
-    return shopping_out(item, [promo])
+    shopping.update_in_home_assistant(ha_changes)
+    # Ta sama promocja dopisana drugi raz łączy się z pierwszą - oddajemy tę, która została
+    kept = db.get(ShoppingItem, item_id) or next(
+        (i for i in db.query(ShoppingItem).filter(owned(ShoppingItem.user_id, user), ShoppingItem.checked.is_(False),
+                                                  ShoppingItem.text == text).order_by(ShoppingItem.id)), None)
+    if kept is None:
+        raise HTTPException(409, "Lista zmieniła się w międzyczasie - odśwież ją")
+    return shopping_out(kept, [promo])
 
 
 # Pomysły od AI układają się w tle (jak plan tygodnia - Safari zrywa połączenie po minucie).

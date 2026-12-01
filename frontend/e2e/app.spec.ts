@@ -165,6 +165,26 @@ test("lista zakupów: działy sklepu, odhaczanie i czyszczenie z „Cofnij”", 
   await expect(page.getByText("2 pomidory")).toBeVisible();
 });
 
+test("lista zakupów: bez powtórzeń, dopisane znowu znika z „Kupione”, w działach alfabetycznie", async ({ page }) => {
+  await server.post("/api/shopping/clear", { params: { only_checked: "false" } });
+  // Powtórzenie z HA albo przepisu (przez API, z pominięciem podpowiedzi na ekranie)
+  for (const text of ["Pomelo żółte", "pomelo żółte", "Ziemniaki", "2 pomidory"]) await server.post("/api/shopping", { data: { text } });
+  await login(page);
+  await page.getByRole("link", { name: "Zakupy" }).click();
+  await expect(page.getByText(/pomelo żółte/i)).toHaveCount(1);
+  // W dziale alfabetycznie: pomelo, pomidory, ziemniaki
+  const warzywa = page.locator("section", { has: page.getByRole("heading", { name: "Warzywa i owoce" }) });
+  await expect(warzywa.locator(".item-text")).toHaveText(["Pomelo żółte", "2 pomidory", "Ziemniaki"]);
+
+  await page.getByText("Pomelo żółte").click();
+  await expect(page.locator("h3.aisle-sub")).toHaveCount(1);
+  // Ktoś dopisuje pomelo jeszcze raz (np. w HA) - znika z „Kupione”
+  await server.post("/api/shopping", { data: { text: "Pomelo żółte" } });
+  await page.reload();
+  await expect(page.getByText(/pomelo żółte/i)).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Kupione" })).toHaveCount(0);
+});
+
 test("lista zakupów: podpowiedź o gestach tylko do pierwszego użycia gestu", async ({ page }) => {
   await server.post("/api/shopping/clear", { params: { only_checked: "false" } });
   await server.post("/api/shopping", { data: { text: "chleb" } });

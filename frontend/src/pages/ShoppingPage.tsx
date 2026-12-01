@@ -7,7 +7,7 @@ import SwipeRow from "../components/SwipeRow";
 import { useHiddenPromoStores, usePromoBadges } from "../lib/promoBadges";
 import { useRemembered } from "../lib/remember";
 import { forgetPantry } from "../lib/usePantry";
-import { findSame, sameProduct } from "../lib/similar";
+import { byProduct, findSame, sameProduct, sameText } from "../lib/similar";
 import { applyChange, cachedItems, cacheItems, Change, pendingChanges, queueChange, sendChanges } from "../lib/offlineShopping";
 import { useToast } from "../lib/toast";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
@@ -98,7 +98,15 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
         loadPantry();
       }
       // Nowa albo przemianowana pozycja dostaje od serwera numer, dział sklepu i promocje
+      // Serwer porządkuje też powtórzenia (dopisane znika z "Kupione", odznaczone łączy się z taką samą)
       if (sent && (c.op === "add" || c.op === "rename")) refresh();
+      // Po odhaczeniu sama lista (bez pytania HA przy każdym stuknięciu w sklepie)
+      if (sent && c.op === "check") {
+        api
+          .listShopping()
+          .then((fresh) => setItems(pendingChanges().reduce(applyChange, fresh)))
+          .catch(() => undefined);
+      }
     });
   };
 
@@ -216,6 +224,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
   const aislesOf = (list: ShoppingItem[]) =>
     [...new Map(list.map((i) => [i.aisle, i.aisle_order])).entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name);
   const aisles = aislesOf(open);
+  const inAisle = (list: ShoppingItem[], name: string) => list.filter((i) => i.aisle === name).sort((a, b) => byProduct(a.text, b.text));
   const doneAisles = aislesOf(done);
   const notInHa = open.some((i) => !i.in_ha && i.id > 0);
 
@@ -274,9 +283,12 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
         <p className="similar-hint small">
           {same.checked ? "Już kupione" : "Już jest na liście"}: <b>{same.text}</b>
           {same.checked ? " - Dodaj przywróci to na listę." : " - Dodaj go nie zdubluje."}{" "}
-          <button type="button" className="link" onClick={addNew}>
-            Dodaj osobno
-          </button>
+          {/* Ten sam tekst serwer i tak połączy - "Dodaj osobno" tylko dla podobnych */}
+          {sameText(text, same.text) ? null : (
+            <button type="button" className="link" onClick={addNew}>
+              Dodaj osobno
+            </button>
+          )}
         </p>
       ) : (
         inPantry && (
@@ -301,7 +313,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
           {aisles.map((name) => (
             <section key={name}>
               <h2 className="aisle">{name}</h2>
-              <ul className="checklist shopping">{open.filter((i) => i.aisle === name).map(row)}</ul>
+              <ul className="checklist shopping">{inAisle(open, name).map(row)}</ul>
             </section>
           ))}
           {done.length > 0 && (
@@ -315,7 +327,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
               {doneAisles.map((name) => (
                 <section key={name}>
                   <h3 className="aisle aisle-sub">{name}</h3>
-                  <ul className="checklist shopping">{done.filter((i) => i.aisle === name).map(row)}</ul>
+                  <ul className="checklist shopping">{inAisle(done, name).map(row)}</ul>
                 </section>
               ))}
             </>

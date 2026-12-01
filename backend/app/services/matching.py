@@ -60,6 +60,25 @@ def same_word(a: str, b: str) -> bool:
     return True
 
 
+def same_product(a: str, b: str) -> bool:
+    """Czy dwie pozycje listy zakupów to ten sam produkt: 'Pomelo żółte' i '2 pomelo żółte',
+    'mleko' i '2 l mleka'. Bez zdrobnień i przymiotników ('oliwa'/'oliwki'), a dopisek w nawiasie
+    się liczy ('wino (białe)' to nie 'wino (czerwone)'). Do łączenia bez pytania - ostrzej niż similar()."""
+    words_a = [w for w in re.split(r"[^a-z0-9]+", fold(a))
+               if w and w not in _FILLER and w not in _UNITS and not w[0].isdigit() and not re.fullmatch(r"x\d+", w)]
+    words_b = [w for w in re.split(r"[^a-z0-9]+", fold(b))
+               if w and w not in _FILLER and w not in _UNITS and not w[0].isdigit() and not re.fullmatch(r"x\d+", w)]
+    if not words_a or len(words_a) != len(words_b):
+        return False
+    left = list(words_b)
+    for word in words_a:
+        match = next((other for other in left if same_word(word, other)), None)
+        if match is None:
+            return False
+        left.remove(match)
+    return True
+
+
 def covers(have: str, needed: str) -> bool:
     """Czy produkt ze spiżarni wystarczy na składnik przepisu.
 

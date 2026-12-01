@@ -119,3 +119,23 @@ export function inStock(haves: string[], needed: string, staples: string[] = [])
   if (parts.length > 1) return parts.every((part) => partInStock(haves, exact, part));
   return partInStock(haves, exact, needed);
 }
+
+// Miary kuchenne i opakowania - przy sortowaniu liczy się produkt, nie "łyżka" czy "puszka"
+const MEASURES = new Set(["puszka", "puszki", "puszek", "sloik", "sloiki", "sloikow", "szklanka", "szklanki", "lyzka", "lyzki",
+  "lyzek", "lyzeczka", "lyzeczki", "peczek", "peczki", "zabek", "zabki", "kostka", "kostki", "garsc", "szczypta", "butelka", "butelki"]);
+
+// Kolejność w dziale sklepu: alfabetycznie po nazwie produktu, bez ilości ("2 pomidory" przy "pomidorach"),
+// po polsku (Ś po S, Ż po Z)
+export function byProduct(a: string, b: string): number {
+  const key = (text: string) => {
+    const words = text.toLowerCase().replace(/\(.*?\)/g, " ").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const product = words.filter((w) => !/^\d/.test(w) && !UNITS.has(fold(w)) && !MEASURES.has(fold(w)) && !/^x\d+$/.test(w));
+    return (product.length ? product : words).join(" ");
+  };
+  return key(a).localeCompare(key(b), "pl") || a.localeCompare(b, "pl");
+}
+
+// Ten sam tekst bez wielkości liter, ogonków i spacji - takie pozycje serwer łączy sam (shopping.tidy)
+export function sameText(a: string, b: string): boolean {
+  return fold(a).split(/\s+/).filter(Boolean).join(" ") === fold(b).split(/\s+/).filter(Boolean).join(" ");
+}

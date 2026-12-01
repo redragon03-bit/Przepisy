@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.30.1
+
+- Zakupy: lista sama usuwa powtórzenia (np. dwa razy „Pomelo żółte”), także dopisane w Home Assistant albo z przepisu.
+- Zakupy: produkt dopisany znowu do kupienia znika z „Kupione - już w domu”.
+- Zakupy i „W domu”: w każdym dziale pozycje są alfabetycznie.
+
 ## 0.30.0
 
 - Ustawienia: na samym dole szarym tekstem numer wersji aplikacji (np. „Smocza strawa 0.30.0”).
