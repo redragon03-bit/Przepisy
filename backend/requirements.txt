@@ -1,6 +1,6 @@
 # Serwer HTTP i API
 fastapi==0.162.0
-uvicorn[standard]==0.34.0
+uvicorn[standard]==0.54.0
 python-multipart==0.0.20
 # Baza danych
 SQLAlchemy==2.1.9
