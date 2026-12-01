@@ -292,7 +292,8 @@ def _absorb(keep: ShoppingItem, dropped: ShoppingItem) -> None:
         keep.ha_text = dropped.ha_text
 
 
-def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None) -> tuple[int, list[tuple[str, str]]]:
+def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None, fresh_ids: set[int] | None = None,
+         prefer: int | None = None) -> tuple[int, list[tuple[str, str]]]:
     """Porządkuje listę po każdej zmianie (dopisanie ręcznie, z przepisu, planu, promocji, HA, odhaczenie).
 
     - Dwie pozycje do kupienia o tym samym tekście łączą się w jedną (starsza zostaje i przejmuje
@@ -302,13 +303,15 @@ def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None)
       z "Kupione" - nie ma go już w domu. Bez `added_after` (odczyt, odhaczenie) ta reguła nie
       działa: wcześniej dopisany podobny produkt nie może skasować świeżo odhaczonego.
     - Ten sam produkt kupiony dwa razy - zostaje jedna, ostatnio odhaczona pozycja w "Kupione".
+    `fresh_ids` dodaje pojedyncze pozycje do "właśnie dopisanych" (np. przemianowana), a `prefer`
+    to pozycja, która przy łączeniu kupionych zostaje (właśnie odhaczona).
     Produkty porównuje matching.same_product (ostrzej niż podpowiedź "Połącz" na ekranie).
     Zwraca (liczba usuniętych, zmiany dla HA). Nie zapisuje sesji: zmiany w HA wyślij po commit.
     """
     db.flush()
     items = (db.query(ShoppingItem).filter(owned(ShoppingItem.user_id, user))
              .order_by(ShoppingItem.id).all())
-    fresh = {i.id for i in items if added_after is not None and i.id > added_after}
+    fresh = {i.id for i in items if added_after is not None and i.id > added_after} | (fresh_ids or set())
     to_buy = [i for i in items if not i.checked]
     bought_items = [i for i in items if i.checked]
     duplicates: list[ShoppingItem] = []
@@ -334,8 +337,8 @@ def tidy(db: Session, user: CurrentUser = OWNER, added_after: int | None = None)
     again = [i for i in to_buy if i.id in fresh]
 
     kept_bought: list[ShoppingItem] = []
-    # Od najnowszej: przy dwóch takich samych kupionych zostaje ostatnia
-    for item in reversed(bought_items):
+    # Najpierw właśnie odhaczona, potem od najnowszej: przy dwóch takich samych kupionych zostaje ostatnia
+    for item in sorted(bought_items, key=lambda i: (i.id != prefer, -i.id)):
         if any(same_product(_label(item), _label(other)) for other in again + kept_bought):
             duplicates.append(item)
             # HA usuwa po nazwie: przy tej samej nazwie co pozycja, która zostaje, wpis w HA zostaje

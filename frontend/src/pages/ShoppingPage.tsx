@@ -99,7 +99,14 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
       }
       // Nowa albo przemianowana pozycja dostaje od serwera numer, dział sklepu i promocje
       // Serwer porządkuje też powtórzenia (dopisane znika z "Kupione", odznaczone łączy się z taką samą)
-      if (sent && (c.op === "add" || c.op === "rename" || c.op === "check")) refresh();
+      if (sent && (c.op === "add" || c.op === "rename")) refresh();
+      // Po odhaczeniu sama lista (bez pytania HA przy każdym stuknięciu w sklepie)
+      if (sent && c.op === "check") {
+        api
+          .listShopping()
+          .then((fresh) => setItems(pendingChanges().reduce(applyChange, fresh)))
+          .catch(() => undefined);
+      }
     });
   };
 

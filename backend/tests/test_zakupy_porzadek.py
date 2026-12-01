@@ -144,3 +144,30 @@ def test_dopisane_drugi_raz_tez_zdejmuje_z_kupionych(client):
         db.commit()
     dodaj(client, "mleko")
     assert lista(client) == [("mleko", False)]
+
+
+def test_zmiana_nazwy_nie_rusza_innych_kupionych(client):
+    jajka = dodaj(client, "jajka")
+    dodaj(client, "2 l mleka")
+    odhacz(client, dodaj(client, "mleko"))
+    assert client.patch(f"/api/shopping/{jajka['id']}", json={"text": "jajka wiejskie"}).status_code == 200
+    assert sorted(lista(client)) == [("2 l mleka", False), ("jajka wiejskie", False), ("mleko", True)]
+
+
+def test_odhaczenie_starszej_podobnej_zostawia_odhaczona(client):
+    mleko2l = dodaj(client, "2 l mleka")
+    odhacz(client, dodaj(client, "mleko"))
+    zostala = odhacz(client, mleko2l)
+    assert zostala["id"] == mleko2l["id"] and zostala["checked"]
+    assert lista(client) == [("2 l mleka", True)]
+
+
+def test_ta_sama_promocja_dwa_razy(client, monkeypatch):
+    from tests.test_release_090 import with_promos
+
+    with_promos(client, monkeypatch)
+    maslo = next(p for p in client.get("/api/promotions").json() if p["ingredient"] == "masło")
+    pierwsza = client.post(f"/api/promotions/{maslo['id']}/shopping").json()
+    druga = client.post(f"/api/promotions/{maslo['id']}/shopping").json()
+    assert druga["id"] == pierwsza["id"]
+    assert len(client.get("/api/shopping").json()) == 1

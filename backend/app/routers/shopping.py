@@ -59,9 +59,9 @@ def _last_id(db: Session) -> int:
     return db.query(func.max(ShoppingItem.id)).scalar() or 0
 
 
-def _tidy_and_commit(db: Session, user: CurrentUser, added_after: int | None = None) -> None:
+def _tidy_and_commit(db: Session, user: CurrentUser, added_after: int | None = None, **kwargs) -> None:
     """Porządek listy (shopping.tidy), zapis, a dopiero potem zmiany w HA - baza nie czeka na HA."""
-    _removed, ha_changes = shopping.tidy(db, user, added_after)
+    _removed, ha_changes = shopping.tidy(db, user, added_after, **kwargs)
     db.commit()
     shopping.update_in_home_assistant(ha_changes)
 
@@ -166,7 +166,7 @@ def add_from_plan(data: ShoppingFromPlan, db: Session = Depends(get_db), user: C
 def update_item(item_id: int, data: ShoppingItemPatch, db: Session = Depends(get_db),
                 user: CurrentUser = Depends(current_user)):
     item = _get(db, item_id, user)
-    added_after: int | None = None
+    fresh: set[int] = set()
     if data.checked is not None and data.checked != item.checked:
         item.checked = data.checked
         # Odhaczone = kupione, jest w domu; odznaczone (pomyłka) - znowu nie ma
@@ -180,9 +180,9 @@ def update_item(item_id: int, data: ShoppingItemPatch, db: Session = Depends(get
         rename(item, data.text.strip())
         # Nowa nazwa liczy się jak dopisanie: ten produkt znika z "Kupione"
         if not item.checked:
-            added_after = item.id - 1
+            fresh.add(item.id)
     text = item.text
-    _tidy_and_commit(db, user, added_after)
+    _tidy_and_commit(db, user, fresh_ids=fresh, prefer=item.id)
     kept = _kept(db, user, item_id, text)
     if kept is None:
         raise HTTPException(409, "Lista zmieniła się w międzyczasie - odśwież ją")
