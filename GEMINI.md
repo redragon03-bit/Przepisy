@@ -21,6 +21,15 @@ dodana do ekranu głównego.
 - Ścieżka repo na laptopie: `C:\projekty\Przepisy`. Adresy aplikacji, encje i inne dane domu są w
   prywatnym repo `C:\projekty\home-assistant-bibice`. Jeśli nie masz do niego dostępu, poproś Darka.
 
+## Home Assistant: odczyt wolno, zapis po OK
+- Odczyt (`ha_get_logs`, `ha_get_state`, `ha_get_todo`) bez pytania.
+- Zapis (aktualizacja dodatku, `ha_call_service` zmieniający stan, opcje dodatku, restart, ACL
+  Tailscale) tylko po pokazaniu Darkowi konkretnego wywołania i jego „OK”. Sama prośba na
+  początku wątku nie jest zgodą. Hook strażnika działa tylko w Claude Code i Copilocie, Gemini
+  go nie ma, więc ta zasada jest dla Gemini jedyną ochroną.
+- Przed zmianą nazwy encji albo opcji `ha_notify` / `ha_todo_entity` sprawdź konsumentów
+  (`backend/app/config.py`, `.env.example`, `ha-addon/config.yaml`, `ha-addon/DOCS.md`).
+
 ## Poprawki interfejsu na iPhonie
 - Mało przycisków. Darek nie lubi zagraconego ekranu. Preferuj gesty (przesunięcie, długie
   przytrzymanie), panele (`components/Sheet.tsx`) i menu zamiast nowych przycisków.
@@ -88,9 +97,11 @@ bez podbicia wersji.
 5. Po scaleniu job `docker` buduje obraz `ghcr.io/redragon03-bit/przepisy:<wersja>` (amd64 i
    arm64), zwykle kilka minut, limit 30 minut. Dopóki nie skończy się na zielono, dodatek się
    nie zaktualizuje. Gdy wisi, anuluj i uruchom ponownie.
-6. Dopiero potem aktualizacja w HA przez serwer MCP Home Assistant (w Gemini `home-assistant`): `ha_manage_app` z
-   `check_updates`, potem update dodatku `f6f83020_przepisy`. Przed użyciem narzędzi HA
-   wywołaj `ha_get_skill_guide`.
+6. Po zielonym CI i gotowym obrazie pokaż Darkowi „aktualizuję `f6f83020_przepisy` z X do Y”
+   i poczekaj na jego OK. Dopiero potem aktualizacja w HA przez serwer MCP Home Assistant (w Gemini
+   `home-assistant`): `ha_manage_app` z `check_updates`, potem update dodatku. Przed użyciem
+   narzędzi HA wywołaj `ha_get_skill_guide`. Cofnięcie: dodatek z poprzedniej wersji obrazu
+   (napisz w PR, której).
 7. Sprawdź log (`ha_get_logs`, `source=supervisor`): start uvicorn i błędy importu. Potem
    `<adres-aplikacji>/api/health` (adres w prywatnym repo `home-assistant-bibice`). Na koniec
    odśwież kartę aktualizacji w HA: `homeassistant.update_entity` dla `update.przepisy_update`
@@ -122,15 +133,15 @@ Najpierw fakty (logi, stan encji), potem poprawka. Nie zgaduj przyczyny.
 - Stan encji: `ha_get_state`, `ha_get_todo`. Sprawdź `supported_features` (lista zakupów może
   nie obsługiwać pól, które wysyłamy; znany wzór: gdy HA odrzuca opcjonalne pole (400), ponów
   bez niego).
-- Odtwórz wywołanie przez `ha_call_service` z tymi samymi danymi co aplikacja, na liście
-  testowej albo z natychmiastowym usunięciem pozycji testowej.
+- Odtworzenie wywołania zmieniającego stan (`ha_call_service`, także na liście testowej) tylko
+  po „OK” Darka. Najpierw porównaj z logiem dodatku i `supported_features`; często to wystarcza.
 - Stałe: powiadomienia z opcji `ha_notify` (encja w prywatnym repo); lista zakupów
   `todo.shopping_list`; plan dnia `sensor.przepisy_dzis`; kalendarz `calendar.plan_posilkow`
   z integracji „Remote calendar” (URL `http://127.0.0.1:8000/api/calendar.ics?token=…`, token z
   `GET /api/calendar/link`, zmienia się razem z `APP_PASSWORD` lub kluczem aplikacji).
 - Tailscale: nie ustawiaj `advertise_tags` ani usług bez potwierdzenia ACL przez Darka
-  (tagOwners `tag:ha`, autoApprovers `svc:przepisy`). Każda zmiana ACL musi zachować `tag:ha` w
-  `nodeAttrs` dla Funnel. Zmiana opcji dodatku Tailscale lub restart tylko po zgodzie Darka.
-  Nie proponuj własnego https na :8443/:8444.
+  (szczegóły ACL, usług i portów są w prywatnym repo `home-assistant-bibice`). Zmiana ACL musi
+  zachować `tag:ha` w `nodeAttrs` (Funnel) i to, co tam opisano. Zmiana opcji dodatku Tailscale lub restart tylko po
+  zgodzie Darka. Nie proponuj własnego https na portach usług z tego opisu.
 - Każdą nową osobliwość HA zapisz w pamięci projektu (np. w `docs/`), żeby kolejna sesja nie
   szukała od zera.
