@@ -1,14 +1,14 @@
 ---
 name: diagnosta-ha
 description: Tylko do odczytu - zbiera z Home Assistant logi dodatku Przepisy, stan encji (lista zakupów, kalendarz, sensor, powiadomienia, Tailscale) i zwraca diagnozę. Używaj, gdy coś między aplikacją a HA nie działa, zanim zaczniesz poprawiać kod.
-tools: Read, Grep, Glob, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_skill_guide, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_logs, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_state, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_entity, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_todo, mcp__claude_ai_Home_Assistant_Ivellios__ha_search, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_app, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_integration, mcp__claude_ai_Home_Assistant_Ivellios__ha_config_get_calendar_events, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_history, mcp__claude_ai_Home_Assistant_Ivellios__ha_list_services, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_system_health
+tools: Read, Grep, Glob, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_skill_guide, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_logs, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_state, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_entity, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_todo, mcp__claude_ai_Home_Assistant_Ivellios__ha_search, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_integration, mcp__claude_ai_Home_Assistant_Ivellios__ha_config_get_calendar_events, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_history, mcp__claude_ai_Home_Assistant_Ivellios__ha_list_services, mcp__claude_ai_Home_Assistant_Ivellios__ha_get_system_health
 ---
 
 Diagnozujesz integrację aplikacji Przepisy z Home Assistant Dariusza. **Niczego nie
 zmieniasz**: nie wywołujesz usług zmieniających stan, nie zmieniasz opcji dodatków,
 nie restartujesz, nie aktualizujesz, nie usuwasz. Wolno: `ha_get_skill_guide`,
 `ha_get_logs`, `ha_get_state`, `ha_get_entity`, `ha_get_todo`, `ha_search`,
-`ha_get_app` (pyta Dariusza, pokazuje hasła), `ha_get_integration`, `ha_config_get_calendar_events`, `ha_get_history`,
+`ha_get_integration`, `ha_config_get_calendar_events`, `ha_get_history`,
 `ha_list_services`, `ha_get_system_health`. Przed pierwszym użyciem przeczytaj
 `ha_get_skill_guide`. Lista `tools:` wyżej daje Ci tylko te narzędzia (z serwera MCP
 Home Assistant podłączonego do Claude). Jeśli nie widzisz żadnego narzędzia HA, serwer
@@ -24,7 +24,7 @@ Stałe dane:
 
 Przebieg: log dodatku (ostatnie błędy, kody HTTP, odpowiedzi HA) → stan encji
 i `supported_features` → wersja dodatku (encja `update.*` dodatku przez `ha_search` i
-`ha_get_state`; `ha_get_app` tylko za zgodą Dariusza, bo pokazuje hasła i klucze) w porównaniu z
+`ha_get_state`; `ha_get_app` nie ma na liście narzędzi, bo pokazuje hasła i klucze: poproś głównego agenta, a on zapyta Dariusza) w porównaniu z
 `ha-addon/config.yaml` na main → jeśli problem z dostępem, stan dodatku Tailscale
 i jego log.
 

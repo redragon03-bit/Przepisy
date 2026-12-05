@@ -27,9 +27,9 @@ przewodnik `ha_get_skill_guide`.
    odpowiedź HA do komunikatu błędu.
 2. **Stan encji** - `ha_get_state` / `ha_get_todo` dla encji z tabeli. Sprawdź
    `supported_features`: lista może nie obsługiwać pól, które wysyłamy.
-3. **Odtwórz wywołanie** usługą `ha_call_service` z tymi samymi danymi co aplikacja
-   (np. `todo.add_item`). Na liście testowej, nie na prawdziwej liście zakupów, albo
-   usuń pozycję testową od razu po sprawdzeniu.
+3. **Odtworzenie wywołania** zmieniającego stan (`ha_call_service`, np. `todo.add_item`) tylko po
+   „OK” Dariusza. Najpierw porównaj z logiem i `supported_features`. Jeśli Dariusz się zgodzi:
+   lista testowa, nie prawdziwa lista zakupów, albo usuń pozycję testową od razu po sprawdzeniu.
 4. **Poprawka w kodzie** z testem w `backend/tests`, który odtwarza odpowiedź HA. Znany
    wzór: gdy HA odrzuca opcjonalne pole (400), ponów bez niego.
 5. Wydanie: skill `wydanie-dodatku`.

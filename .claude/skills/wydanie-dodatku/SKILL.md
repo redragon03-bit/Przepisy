@@ -48,7 +48,7 @@ Scalasz PR i aktualizujesz dodatek tylko po zgodzie Dariusza. Zapytaj wprost:
      Przepisy → Aktualizuj, **po** zakończeniu budowania obrazu.
 3. Sprawdź log: `ha_get_logs` z `source=supervisor` dla dodatku. Szukaj startu uvicorn
    i błędów importu. Potem `<adres-aplikacji>/api/health` (adres w prywatnym repo `home-assistant-bibice`).
-4. Odśwież kartę aktualizacji w HA: `ha_call_service` `homeassistant.update_entity` dla
+4. Odśwież kartę aktualizacji w HA (część aktualizacji zgodzonej przez Dariusza): `ha_call_service` `homeassistant.update_entity` dla
    `update.przepisy_update`, potem `ha_get_state` i sprawdź, że `installed_version` =
    `latest_version`. Bez tego karta potrafi pokazywać starą wersję, a „Aktualizuj” kończy się
    błędem „No update available”.
