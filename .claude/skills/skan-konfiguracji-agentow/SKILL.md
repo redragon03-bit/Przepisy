@@ -56,7 +56,7 @@ Oczekiwane: trafienia najwyżej w `straz.py` (wzorce, które hook blokuje) i `te
 - [ ] Repo jest publiczne: skille, role i zasady bez adresów, tokenów, encji i danych domu
       (te są w prywatnym `home-assistant-bibice`).
 - [ ] `.claude/agy-autor.json`: lista deny piaskownicy nadal obejmuje `.claude/`, zasady,
-      `.github/`, `ha-addon/` i `.env*`.
+      `.github/`, `ha-addon/` oraz `.env` i `backend/.env` (inne pliki `.env.*` nie są objęte).
 
 ## 6. Serwery MCP (`.mcp.json`, jeśli jest)
 - [ ] Brak sekretów w `env` (tylko odwołania do zmiennych).

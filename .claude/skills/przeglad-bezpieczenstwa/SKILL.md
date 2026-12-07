@@ -59,7 +59,7 @@ Przy każdym punkcie: OK / ryzyko / błąd, z `plik:linia`.
 ## 6. Zależności i obraz
 - [ ] Nowa zależność tylko z uzasadnieniem w PR i przypiętą wersją
       (`requirements*.txt`, `package-lock.json`); w CI `npm ci`.
-- [ ] `npm audit --omit=dev` w `frontend` (wynik w PR). Dla Pythona `pip-audit` nie jest w
+- [ ] `npm audit --omit=dev` w `frontend` (wynik w PR; wymaga sieci, gdy niedostępne: „nie sprawdzone”). Dla Pythona `pip-audit` nie jest w
       projekcie: nie instaluj go bez zgody Darka, sprawdź ręcznie zmienione pakiety.
 - [ ] `Dockerfile`: bez sekretów w `ENV`/`ARG`, bez `curl | sh`.
 
