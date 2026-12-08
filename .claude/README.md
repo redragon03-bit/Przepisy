@@ -12,6 +12,11 @@ Claude Code wczytuje je automatycznie, gdy pracuje w tym repozytorium.
 | `poprawka-ui-iphone` | błąd lub nowy element ekranu na iPhonie |
 | `analiza-aplikacji` | analiza luk i plan zmian z priorytetami P1-P3 |
 | `zespol-ui` | orkiestrator: poprawki UI przez zespół agentów, od zgłoszenia do PR; scalenie i aktualizacja w HA po zgodzie Darka |
+| `testy-pytest` | jak pisać testy backendu: fixture `client`, podmiana AI i internetu, parametryzacja, przypadki brzegowe (z ECC, MIT) |
+| `przeglad-bezpieczenstwa` | lista kontrolna bezpieczeństwa zmiany przed PR i wydaniem: publiczne repo, logowanie, `owned()`, SSRF, pliki, XSS, zależności (z ECC, MIT) |
+| `skan-konfiguracji-agentow` | ręczny skan `.claude/`, hooków, ról i zasad jak AgentShield z ECC, bez instalowania; ocena A–F |
+
+Trzy skille wyżej to adaptacje z pakietu ECC (licencja MIT): `skills/LICENCJA-ECC.md`.
 
 ## Agenci (osobne „okna” do zadań pobocznych)
 
