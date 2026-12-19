@@ -37,6 +37,7 @@ from ..services import ai, image_search, images, importer
 from ..services.categories import normalize_category, set_categories
 from ..services.ingredients import get_or_create_ingredient, guess_ingredient_name, normalize_name
 from ..services.kitchen import OWNER, Marks
+from ..services.uploads import read_limited
 
 router = APIRouter(prefix="/api/recipes", tags=["przepisy"], dependencies=[Depends(require_auth)])
 
@@ -345,9 +346,9 @@ def mark_cooked(
     recipe = _get(db, recipe_id)
     image = None
     if photo is not None and photo.size:
-        _check_image_size(photo)
+        data = _read_image(photo)
         try:
-            image = images.save_image_bytes(photo.file.read())
+            image = images.save_image_bytes(data)
         except Exception as exc:
             raise HTTPException(400, "Nie udało się odczytać zdjęcia") from exc
     marks = Marks(db, user)
@@ -561,19 +562,18 @@ def image_from_url(recipe_id: int, data: ImageFromUrl, db: Session = Depends(get
 MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
-def _check_image_size(upload: UploadFile) -> None:
-    """Za duże zdjęcie odrzucamy, zanim trafi w całości do pamięci."""
-    if (upload.size or 0) > MAX_IMAGE_UPLOAD_BYTES:
-        raise HTTPException(413, "Zdjęcie jest za duże (max 20 MB)")
+def _read_image(upload: UploadFile) -> bytes:
+    """Wczytuje zdjęcie, przerywając przy przekroczeniu limitu (bez ładowania całości do pamięci)."""
+    return read_limited(upload, MAX_IMAGE_UPLOAD_BYTES, "Zdjęcie jest za duże (max 20 MB)", status=413)
 
 
 @router.post("/{recipe_id}/image", response_model=RecipeOut)
 def upload_main_image(recipe_id: int, file: UploadFile, db: Session = Depends(get_db),
                       user: CurrentUser = Depends(current_user)):
     recipe = _get_editable(db, recipe_id, user)
-    _check_image_size(file)
+    data = _read_image(file)
     try:
-        filename = images.save_image_bytes(file.file.read())
+        filename = images.save_image_bytes(data)
     except Exception as exc:
         raise HTTPException(400, "Nie udało się odczytać obrazka") from exc
     images.delete_image(recipe.image)

@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.31.1
+
+- Propozycja planu tygodnia i pomysły z promocji są prywatne: domownik nie zobaczy cudzych wyników, a stare znikają z pamięci.
+- Wysyłanie zdjęć (import, paragony, przepisy) i przywracanie kopii przerywa się od razu po przekroczeniu limitu rozmiaru, bez ładowania całego pliku do pamięci.
+
 ## 0.31.0
 
 - Ustawienia → Konto i domownicy → „Statystyki korzystania” (tylko właściciel): kto ile czasu korzysta, ile przepisów dodał i ugotował, z czego korzysta najczęściej.

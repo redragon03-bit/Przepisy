@@ -1,6 +1,5 @@
 """API planu posiłków: które przepisy na który dzień, i plan tygodnia ułożony przez AI."""
 
-import itertools
 import logging
 from datetime import date, timedelta
 
@@ -12,6 +11,7 @@ from ..database import SessionLocal, get_db
 from ..models import MealPlanEntry, Recipe
 from ..schemas import MealPlanIn, MealPlanOut, MealPlanPatch, PlanSuggestionDay, PlanSuggestionIn, PlanSuggestionOut
 from ..services import ai, plan_sensor
+from ..services.job_results import JobResults
 from ..services.kitchen import Marks
 from ..services.shopping import pantry_text, parse_servings
 from .chat import WEEKDAYS, recipe_line
@@ -85,8 +85,7 @@ def remove_from_plan(entry_id: int, db: Session = Depends(get_db), user: Current
 # Plan od AI układa się w tle (AI potrzebuje na to często ponad minutę, a Safari
 # zrywa połączenie po około minucie) - frontend co kilka sekund pyta o wynik.
 # Wyniki trzymamy tylko w pamięci: to propozycja, zapisuje ją dopiero użytkownik.
-_suggestions: dict[int, PlanSuggestionOut] = {}
-_next_id = itertools.count(1)
+_suggestions: JobResults[PlanSuggestionOut] = JobResults()
 # Tyle przepisów najwyżej widzi AI (jak w czacie - darmowe limity)
 MAX_PLAN_RECIPES = 120
 
@@ -117,7 +116,9 @@ def _plan_context(db: Session, user: CurrentUser) -> str:
 
 
 def _run_suggestion(suggestion_id: int, data: PlanSuggestionIn, user: CurrentUser) -> None:
-    result = _suggestions[suggestion_id]
+    result = _suggestions.peek(suggestion_id)
+    if result is None:
+        return
     try:
         with SessionLocal() as db:
             days = [d.isoformat() for d in data.days]
@@ -145,15 +146,15 @@ def _run_suggestion(suggestion_id: int, data: PlanSuggestionIn, user: CurrentUse
 @router.post("/suggest", response_model=PlanSuggestionOut, status_code=202)
 def suggest(data: PlanSuggestionIn, background: BackgroundTasks, user: CurrentUser = Depends(current_user)):
     """AI układa plan obiadów z przepisów użytkownika (w tle)."""
-    suggestion = PlanSuggestionOut(id=next(_next_id), status="running", error="", text="", days=[])
-    _suggestions[suggestion.id] = suggestion
+    suggestion = PlanSuggestionOut(id=_suggestions.new_id(), status="running", error="", text="", days=[])
+    _suggestions.add(suggestion.id, user, suggestion)
     background.add_task(_run_suggestion, suggestion.id, data, user)
     return suggestion
 
 
 @router.get("/suggest/{suggestion_id}", response_model=PlanSuggestionOut)
-def get_suggestion(suggestion_id: int):
-    suggestion = _suggestions.get(suggestion_id)
+def get_suggestion(suggestion_id: int, user: CurrentUser = Depends(current_user)):
+    suggestion = _suggestions.get(suggestion_id, user)
     if suggestion is None:
         raise HTTPException(404, "Ta propozycja już wygasła - poproś o nową")
     return suggestion

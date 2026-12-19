@@ -23,6 +23,7 @@ from ..services.importer import (
     save_import_text,
     utc_now,
 )
+from ..services.uploads import read_limited
 from ..services.urls import url_key
 
 router = APIRouter(prefix="/api/imports", tags=["import"], dependencies=[Depends(require_auth)])
@@ -69,17 +70,15 @@ def import_images(
     if not files or len(files) > MAX_FILES:
         raise HTTPException(400, f"Wybierz od 1 do {MAX_FILES} zdjęć")
     # Rozmiar sprawdzamy, zanim cokolwiek zapiszemy - za duży plik nie zostawia zadania w kolejce
-    for upload in files:
-        if (upload.size or 0) > MAX_FILE_BYTES:
-            raise HTTPException(400, f"Plik {upload.filename} jest za duży (max 20 MB)")
+    photos = [read_limited(u, MAX_FILE_BYTES, f"Plik {u.filename} jest za duży (max 20 MB)") for u in files]
     job = ImportJob(kind="image", source=", ".join(f.filename or "zdjęcie" for f in files), user_id=user.id)
     db.add(job)
     db.commit()
     folder = job_upload_dir(job.id)
     folder.mkdir(parents=True, exist_ok=True)
-    for index, upload in enumerate(files):
+    for index, photo in enumerate(photos):
         # Numer z przodu zachowuje kolejność zdjęć
-        (folder / f"{index:02d}").write_bytes(upload.file.read())
+        (folder / f"{index:02d}").write_bytes(photo)
     background.add_task(run_image_import, job.id)
     return job
 

@@ -63,10 +63,13 @@ def restore_backup(file: UploadFile):
     """Przywraca bazę i zdjęcia z pobranej wcześniej kopii ZIP (obecne dane trafiają do kopii automatycznych)."""
     with tempfile.TemporaryDirectory() as tmp:
         zip_path = Path(tmp) / "kopia.zip"
-        if (file.size or 0) > backup.MAX_RESTORE_BYTES:
-            raise HTTPException(413, "Kopia jest za duża do przywrócenia.")
+        written = 0
         with zip_path.open("wb") as out:
-            shutil.copyfileobj(file.file, out)
+            while chunk := file.file.read(1024 * 1024):
+                written += len(chunk)
+                if written > backup.MAX_RESTORE_BYTES:
+                    raise HTTPException(413, "Kopia jest za duża do przywrócenia.")
+                out.write(chunk)
         try:
             result = RestoreResult(recipes=backup.restore_zip(zip_path))
             forget_owner_name()  # nazwa właściciela przyszła z kopii
