@@ -4,8 +4,8 @@ import itertools
 
 from ..auth import CurrentUser
 
-# Tyle ostatnich wyników zostaje w pamięci (starsze znikają - to tylko propozycje do zapisania)
-MAX_RESULTS = 20
+# Tyle ostatnich wyników każdej osoby zostaje w pamięci (starsze znikają - to tylko propozycje do zapisania)
+MAX_RESULTS = 5
 
 
 class JobResults[T]:
@@ -20,7 +20,9 @@ class JobResults[T]:
 
     def add(self, item_id: int, user: CurrentUser, item: T) -> T:
         self._items[item_id] = (user.id, item)
-        for old in sorted(self._items)[:-MAX_RESULTS]:
+        # Limit liczymy osobno dla każdej osoby, żeby jedna nie wypychała wyników drugiej
+        mine = sorted(key for key, (owner, _) in self._items.items() if owner == user.id)
+        for old in mine[:-MAX_RESULTS]:
             del self._items[old]
         return item
 

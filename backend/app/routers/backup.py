@@ -63,6 +63,7 @@ def restore_backup(file: UploadFile):
     """Przywraca bazę i zdjęcia z pobranej wcześniej kopii ZIP (obecne dane trafiają do kopii automatycznych)."""
     with tempfile.TemporaryDirectory() as tmp:
         zip_path = Path(tmp) / "kopia.zip"
+        # Kawałkami prosto na dysk: read_limited trzymałby całą (do 4 GB) kopię w pamięci
         written = 0
         with zip_path.open("wb") as out:
             while chunk := file.file.read(1024 * 1024):

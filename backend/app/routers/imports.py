@@ -69,16 +69,22 @@ def import_images(
 ):
     if not files or len(files) > MAX_FILES:
         raise HTTPException(400, f"Wybierz od 1 do {MAX_FILES} zdjęć")
-    # Rozmiar sprawdzamy, zanim cokolwiek zapiszemy - za duży plik nie zostawia zadania w kolejce
-    photos = [read_limited(u, MAX_FILE_BYTES, f"Plik {u.filename} jest za duży (max 20 MB)") for u in files]
     job = ImportJob(kind="image", source=", ".join(f.filename or "zdjęcie" for f in files), user_id=user.id)
     db.add(job)
     db.commit()
     folder = job_upload_dir(job.id)
     folder.mkdir(parents=True, exist_ok=True)
-    for index, photo in enumerate(photos):
-        # Numer z przodu zachowuje kolejność zdjęć
-        (folder / f"{index:02d}").write_bytes(photo)
+    try:
+        for index, upload in enumerate(files):
+            # Po jednym pliku naraz (nie wszystkie w pamięci); numer z przodu zachowuje kolejność zdjęć
+            photo = read_limited(upload, MAX_FILE_BYTES, f"Plik {upload.filename} jest za duży (max 20 MB)")
+            (folder / f"{index:02d}").write_bytes(photo)
+    except HTTPException:
+        # Za duży plik nie zostawia zadania w kolejce ani zdjęć na dysku
+        shutil.rmtree(folder, ignore_errors=True)
+        db.delete(job)
+        db.commit()
+        raise
     background.add_task(run_image_import, job.id)
     return job
 

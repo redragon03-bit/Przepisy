@@ -345,8 +345,8 @@ def mark_cooked(
     """Przycisk "Ugotowane": wpis w dzienniku gotowania (ocena, notatka i zdjęcie - wszystko opcjonalne)."""
     recipe = _get(db, recipe_id)
     image = None
-    if photo is not None and photo.size:
-        data = _read_image(photo)
+    data = _read_image(photo) if photo is not None and photo.filename else b""
+    if data:
         try:
             image = images.save_image_bytes(data)
         except Exception as exc:

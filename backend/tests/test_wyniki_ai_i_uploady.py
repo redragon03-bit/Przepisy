@@ -42,17 +42,24 @@ def test_wyniki_w_pamieci_maja_limit(monkeypatch):
 
     monkeypatch.setattr(job_results, "MAX_RESULTS", 3)
     wyniki: JobResults[str] = JobResults()
+    class Inna:
+        id = None
+
+    wyniki.add(wyniki.new_id(), Inna(), "cudzy")
     for _ in range(5):
         numer = wyniki.new_id()
         wyniki.add(numer, Osoba(), f"wynik {numer}")
-    assert wyniki.get(1, Osoba()) is None and wyniki.get(2, Osoba()) is None
-    assert wyniki.get(5, Osoba()) == "wynik 5"
+    assert wyniki.get(2, Osoba()) is None and wyniki.get(3, Osoba()) is None
+    assert wyniki.get(6, Osoba()) == "wynik 6"
+    # Wyniki drugiej osoby nie wypadły przez cudzą aktywność
+    assert wyniki.get(1, Inna()) == "cudzy"
 
 
 def test_zdjecia_importu_maja_limit_bez_naglowka_rozmiaru(client, monkeypatch):
     monkeypatch.setattr(imports_router, "MAX_FILE_BYTES", 10)
     response = client.post("/api/imports/images", files=[("files", ("a.jpg", b"x" * 100, "image/jpeg"))])
     assert response.status_code == 400 and "za duży" in response.json()["detail"]
+    assert client.get("/api/imports").json() == []  # po odrzuceniu nie zostaje zadanie w kolejce
 
 
 def test_zdjecia_paragonu_maja_limit(client, monkeypatch):
