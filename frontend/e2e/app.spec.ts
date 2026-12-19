@@ -1772,3 +1772,23 @@ test("porządki: rozmazane zdjęcia bez większej wersji - lista z wyborem podob
   await expect(page.getByRole("button", { name: /Popraw rozmazane zdjęcia \(0\)/ })).toBeDisabled();
   expect(upgradeStarted).toBe(false);
 });
+
+test("statystyki korzystania: wiersz w Konto i domownicy otwiera panel z okresem", async ({ page }) => {
+  await login(page);
+  // Ekran, z którego idzie zapytanie, trafia do statystyk (nagłówek X-Ekran)
+  const screen = page.waitForRequest((r) => r.url().includes("/api/") && r.headers()["x-ekran"] === "zakupy");
+  await page.goto("/zakupy");
+  await screen;
+  await page.goto("/ustawienia/konto");
+  await page.getByRole("button", { name: /Statystyki korzystania/ }).click();
+  const owner = page.getByRole("region", { name: /Statystyki: / }).first();
+  await expect(owner).toBeVisible();
+  await expect(owner.getByText("zapytania AI")).toBeVisible();
+  await expect(page.getByText(/Najczęściej używa: .*Zakupy/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "30 dni" })).toHaveAttribute("aria-pressed", "true");
+  const week = page.waitForRequest((r) => r.url().includes("/api/stats?days=7"));
+  await page.getByRole("button", { name: "7 dni" }).click();
+  await week;
+  await expect(page.getByRole("button", { name: "7 dni" })).toHaveAttribute("aria-pressed", "true");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/statystyki.png` });
+});

@@ -9,6 +9,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from ...config import DEFAULT_GROQ_MODEL, DEFAULT_MISTRAL_MODEL, DEFAULT_XAI_MODEL, get_settings
+from .. import usage
 from .base import AiError, Content, _limit, _timeout
 
 log = logging.getLogger(__name__)
@@ -70,12 +71,16 @@ def _ask_openai_style(name: str, url: str, api_key: str, model: str, default_mod
     if response.status_code == 413:
         raise AiError(f"Zapytanie jest za duże dla darmowego limitu {name}.")
     if response.status_code == 429:
+        usage.note_rate_limit()
         raise AiError(f"Wyczerpany limit zapytań do {name} - spróbuj za chwilę.")
     if response.status_code >= 500:
         raise AiError(f"{name} jest teraz przeciążony - spróbuj za kilka minut.")
     if response.status_code >= 400:
         raise AiError(f"Błąd AI {name}: {response.text[:300]}")
-    choice = response.json()["choices"][0]
+    answer = response.json()
+    tokens = answer.get("usage") or {}
+    usage.note_tokens(tokens.get("prompt_tokens"), tokens.get("completion_tokens"))
+    choice = answer["choices"][0]
     if choice.get("finish_reason") == "length":
         raise AiError("AI nie dokończyło odpowiedzi - przepis jest za długi.")
     text = (choice["message"].get("content") or "").strip()

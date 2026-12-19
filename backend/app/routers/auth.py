@@ -26,6 +26,7 @@ from ..auth import (
 from ..config import get_settings
 from ..database import get_db
 from ..models import (
+    AiUsage,
     AppSetting,
     CookLogEntry,
     ImportJob,
@@ -35,10 +36,12 @@ from ..models import (
     MemberPromoFavorite,
     Recipe,
     ShoppingItem,
+    UsageActivity,
+    UsageCount,
     User,
 )
 from ..schemas import AccountIn, AccountOut, AccountPatch, AuthStatus, LoginIn, OwnPasswordIn
-from ..services import images, timer_notify
+from ..services import images, timer_notify, usage
 
 router = APIRouter(prefix="/api/auth", tags=["logowanie"])
 
@@ -169,12 +172,18 @@ def update_account(user_id: int, data: AccountPatch, db: Session = Depends(get_d
 @router.delete("/accounts/{user_id}", response_model=list[AccountOut], dependencies=[Depends(require_owner)])
 def delete_account(user_id: int, db: Session = Depends(get_db)):
     """Usuwa konto i jego kuchnię (plan, zakupy, spiżarnię...). Jego przepisy zostają - jako twoje."""
+    # Zaległe zapisy statystyk najpierw, zanim ta sesja zacznie zapis (inaczej wątek statystyk
+    # czekałby na blokadę SQLite)
+    usage.flush()
     user = _member(db, user_id)
     files = [e.image for e in db.query(CookLogEntry).filter_by(user_id=user.id)]
     db.query(Recipe).filter_by(created_by=user.id).update({"created_by": None})
     for model in (CookLogEntry, ImportJob, MealPlanEntry, ShoppingItem, MemberMark, MemberPantry,
                   MemberPromoFavorite):
         db.query(model).filter_by(user_id=user.id).delete()
+    # Jego statystyki korzystania też znikają (nowe konto mogłoby dostać ten sam numer)
+    for model in (UsageActivity, UsageCount, AiUsage):
+        db.query(model).filter_by(account=user.id).delete()
     db.delete(user)
     db.commit()
     for filename in files:

@@ -1,10 +1,40 @@
 import { useEffect, useState } from "react";
 import { Account, api, AuthStatus } from "../api";
 import { useToast } from "../lib/toast";
+import StatsSheet from "./StatsSheet";
 
 /** Ustawienia → Konta. Właściciel dodaje domowników; domownik zmienia tu swoje hasło. */
 export default function AccountsSection({ auth }: { auth: AuthStatus }) {
-  return auth.is_owner ? <OwnerAccounts auth={auth} /> : <OwnPassword name={auth.user_name} />;
+  if (!auth.is_owner) return <OwnPassword name={auth.user_name} />;
+  return (
+    <>
+      <StatsRow />
+      <OwnerAccounts auth={auth} />
+    </>
+  );
+}
+
+/** Wiersz „Statystyki korzystania” - otwiera panel (widzi go tylko właściciel). */
+function StatsRow() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ul className="box settings-list">
+        <li>
+          <button type="button" className="settings-row" onClick={() => setOpen(true)}>
+            <span className="settings-icon" aria-hidden="true">
+              📊
+            </span>
+            <span className="grow">
+              Statystyki korzystania
+              <span className="muted small block">Kto ile korzysta: czas, przepisy, AI</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+      {open && <StatsSheet onClose={() => setOpen(false)} />}
+    </>
+  );
 }
 
 function OwnerAccounts({ auth }: { auth: AuthStatus }) {

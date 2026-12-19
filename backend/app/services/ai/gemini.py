@@ -10,6 +10,7 @@ from google.genai import types as genai_types
 from pydantic import BaseModel
 
 from ...config import get_settings
+from .. import usage
 from .base import _URL, SEARCH_PROMPT, AiError, Content, _bulk, _limit, _timeout
 
 log = logging.getLogger(__name__)
@@ -61,6 +62,9 @@ def _gemini_once(client: genai.Client, model: str, parts: list, system: str,
         if exc.code == 504:
             raise AiError("Gemini nie odpowiedział na czas.") from exc
         raise
+    meta = getattr(response, "usage_metadata", None)
+    if meta is not None:
+        usage.note_tokens(meta.prompt_token_count, meta.candidates_token_count)
     if not isinstance(response.parsed, schema):
         raise AiError("AI nie zwróciło poprawnej odpowiedzi - spróbuj jeszcze raz.")
     return response.parsed
@@ -94,6 +98,11 @@ def key_label(number: int) -> str:
     return "Gemini" if len(get_settings().gemini_keys) == 1 else f"Gemini (klucz {number})"
 
 
+def _key_label_for(key: str) -> str:
+    keys = get_settings().gemini_keys
+    return key_label(keys.index(key) + 1) if key in keys else "Gemini"
+
+
 def _ask_gemini(content: Content, system: str, schema: type[BaseModel]) -> BaseModel:
     """Pytamy kolejnymi kluczami Gemini: następny klucz, gdy poprzedni wyczerpał limit (429)."""
     parts = [
@@ -102,6 +111,8 @@ def _ask_gemini(content: Content, system: str, schema: type[BaseModel]) -> BaseM
     ]
     keys = _keys_in_order()
     for position, (number, key) in enumerate(keys):
+        # Do statystyk: odpowiedź albo błąd liczy się temu kluczowi
+        usage.note_answered_by(key_label(number))
         try:
             result = _ask_gemini_key(key, parts, system, schema, more_keys=position < len(keys) - 1)
         except _KeyFailed as exc:
@@ -138,6 +149,8 @@ def _ask_gemini_key(key: str, parts: list, system: str, schema: type[BaseModel],
         try:
             return _gemini_once(client, model, parts, system, schema)
         except genai_errors.APIError as exc:
+            if exc.code == 429:
+                usage.note_rate_limit(_key_label_for(key))
             # Wyczerpany limit, a jest kolejny klucz: nie czekamy, tylko próbujemy jeszcze
             # drugiego modelu (ma osobny limit), a potem następnego klucza
             if exc.code == 429 and more_keys:

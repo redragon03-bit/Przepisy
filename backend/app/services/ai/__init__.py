@@ -26,6 +26,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from ...config import get_settings
+from .. import usage
 from ..scraper import PageContent
 from .base import (  # noqa: F401
     BACKGROUND_PROVIDER_SECONDS,
@@ -171,7 +172,8 @@ def _ask_provider(content: Content, system: str, schema: type[BaseModel]) -> Bas
             # W tle też każde AI ma swój kawałek czasu, żeby przeciążone nie blokowało następnych
             background = _background_deadline.set(time.monotonic() + BACKGROUND_PROVIDER_SECONDS)
         try:
-            result = ask[provider](content, system, schema)
+            with usage.ai_call(PROVIDER_NAMES[provider]):
+                result = ask[provider](content, system, schema)
             if errors:
                 log.info("Odpowiedział %s (po błędach: %s)", PROVIDER_NAMES[provider], "; ".join(errors))
             return result
@@ -217,6 +219,7 @@ def _image_list(image_urls: list[str]) -> str:
     return "\n".join(f"{i}: {url}" for i, url in enumerate(image_urls))
 
 
+@usage.feature("import")
 def recipes_from_page(page: PageContent, categories: list[str] = ()) -> list[AiRecipe]:
     """Przepisy ze strony WWW (zwykle jeden, czasem kilka)."""
     if page.recipe:
@@ -235,6 +238,7 @@ def recipes_from_page(page: PageContent, categories: list[str] = ()) -> list[AiR
     return _ask([text])
 
 
+@usage.feature("import")
 def recipes_from_images(jpegs: list[bytes], categories: list[str] = ()) -> list[AiRecipe]:
     """Przepisy ze zdjęć/screenów (JPEG). Obrazki są numerowane w kolejności wysłania."""
     content: Content = []
@@ -248,6 +252,7 @@ def recipes_from_images(jpegs: list[bytes], categories: list[str] = ()) -> list[
     return _ask(content)
 
 
+@usage.feature("kategorie")
 def categorize(recipes: list[tuple[int, str, list[str]]], categories: list[str]) -> dict[int, list[str]]:
     """Kategorie dla istniejących przepisów: [(id, tytuł, składniki)] -> {id: [kategorie]}."""
     lines = [f"{rid}. {title} (składniki: {', '.join(names[:15]) or 'brak'})" for rid, title, names in recipes]
@@ -257,6 +262,7 @@ def categorize(recipes: list[tuple[int, str, list[str]]], categories: list[str])
     return {item.id: item.categories for item in result.recipes}
 
 
+@usage.feature("zdjecia")
 def search_recipe_pages(title: str, ingredients: list[str]) -> list[str]:
     """Adresy stron z przepisem na to danie (AI szuka w internecie). Bez powtórzeń."""
     query = f"Danie: {title}\nGłówne składniki: {', '.join(ingredients[:8]) or 'brak'}"
@@ -267,7 +273,8 @@ def search_recipe_pages(title: str, ingredients: list[str]) -> list[str]:
         raise AiError("Wyszukiwanie przez AI wymaga klucza Gemini albo Anthropic.")
     for number, provider in enumerate(providers):
         try:
-            urls = search[provider](query)
+            with usage.ai_call(PROVIDER_NAMES[provider]):
+                urls = search[provider](query)
             break
         except AiError:
             if number == len(providers) - 1:
@@ -287,6 +294,7 @@ wartości odżywcze na 1 porcję dania. Gdy liczba porcji nie jest podana, przyj
 Gdy ilości nie są podane, przyjmij typowe dla takiego dania."""
 
 
+@usage.feature("kalorie")
 def estimate_nutrition(title: str, servings: str, lines: list[str]) -> AiNutrition:
     """Kalorie i makro na porcję dla przepisu, który już jest w bazie."""
     text = f"Danie: {title}\nPorcje: {servings or 'nie podano'}\nSkładniki:\n" + "\n".join(lines)
@@ -332,6 +340,7 @@ Nie wymyślaj promocji ani cen spoza listy. Bez listy nie wiesz, co jest w promo
 - Na pytania niezwiązane z jedzeniem odpowiedz krótko, że pomagasz w gotowaniu."""
 
 
+@usage.feature("czat")
 def chat(context: str, conversation: str) -> ChatAnswer:
     """Jedna odpowiedź czatu. `context` - przepisy i spiżarnia, `conversation` - dotychczasowa rozmowa."""
     text = f"{context}\n\nRozmowa:\n{conversation}\n\nOdpowiedz na ostatnią wiadomość użytkownika."
@@ -342,6 +351,7 @@ def chat(context: str, conversation: str) -> ChatAnswer:
     return answer
 
 
+@usage.feature("import")
 def recipes_from_text(text: str, categories: list[str] = ()) -> list[AiRecipe]:
     """Przepis z wklejonego tekstu (np. wiadomość od znajomego albo notatka)."""
     return _ask([f"Tekst przepisu wklejony przez użytkownika:\n{text}\n\nBrak obrazków.\n\n"
@@ -372,6 +382,7 @@ zużyć najpierw (kończy się ich termin).
 - Unikaj przepisów, które nie są obiadem (desery, napoje, dodatki), chyba że użytkownik prosi."""
 
 
+@usage.feature("plan")
 def suggest_plan(context: str, days: list[str], wishes: str) -> AiPlan:
     """Plan obiadów na `days` (RRRR-MM-DD) z przepisów w `context`. Działa w tle - bez limitu czasu."""
     text = (f"{context}\n\nDni do zaplanowania: {', '.join(days)}\n"
@@ -392,6 +403,7 @@ w miejsce brakującego składnika, i krótko napisz, jak zmieni się danie. Gdy 
 można po prostu pominąć, też to napisz. Pisz krótko, bez wstępów."""
 
 
+@usage.feature("zamienniki")
 def substitute(title: str, lines: list[str], ingredient: str) -> AiSubstitute:
     """Czym zastąpić składnik w tym przepisie."""
     text = f"Danie: {title}\nSkładniki:\n" + "\n".join(lines) + f"\n\nBrakuje: {ingredient}"
@@ -415,6 +427,7 @@ z dopiskiem wariantu, np. "Gulasz (wege)". Przelicz kalorie na porcję. Części
 ([nazwa] w przepisie) przepisz do pól section."""
 
 
+@usage.feature("warianty")
 def variant(recipe_text: str, wish: str) -> AiVariant:
     """Wariant przepisu według prośby użytkownika."""
     text = f"Przepis:\n{recipe_text}\n\nProśba: {wish}"
@@ -441,6 +454,7 @@ oznacza inny produkt. Gdy nie masz pewności, nie łącz. \
 Przepisuj nazwy dokładnie tak, jak są na liście."""
 
 
+@usage.feature("porzadki")
 def find_duplicate_ingredients(names: list[str]) -> list[list[str]]:
     """Grupy nazw tego samego produktu według AI (tylko nazwy z listy)."""
     known = set(names)
@@ -540,6 +554,7 @@ def _chunks(text: str, size: int) -> list[str]:
     return chunks
 
 
+@usage.feature("gazetki")
 def promotions_from_text(store: str, title: str, text: str) -> list[AiPromotion]:
     """Produkty w promocji z tekstu gazetki. Działa w tle - bez limitu czasu."""
     products: dict[str, AiPromotion] = {}
@@ -551,6 +566,7 @@ def promotions_from_text(store: str, title: str, text: str) -> list[AiPromotion]
     return list(products.values())
 
 
+@usage.feature("gazetki")
 def promotions_from_image(store: str, title: str, jpeg: bytes) -> list[AiPromotion]:
     """Produkty w promocji ze zdjęcia jednej strony gazetki. Działa w tle - bez limitu czasu."""
     products: dict[str, AiPromotion] = {}
@@ -580,6 +596,7 @@ original_text jak text, original_language "pl", obrazki null.
 - Przestrzegaj życzeń użytkownika."""
 
 
+@usage.feature("pomysly")
 def promo_ideas(promotions: str, own_titles: list[str], wishes: str, categories: list[str]) -> AiPromoIdeas:
     """Nowe przepisy z produktów w promocji. Działa w tle - bez limitu czasu."""
     text = (f"Produkty w promocji:\n{promotions}\n\n"
@@ -615,6 +632,7 @@ przeplatania. Składnik lub krok wspólny dla całości (np. podanie) może mie�
 np. "Podanie". Gdy danie naprawdę nie ma części, daj wszędzie section ""."""
 
 
+@usage.feature("sekcje")
 def sections(title: str, ingredients: list[str], steps: list[str]) -> AiSections:
     """Podział składników i kroków na części dania (formularz edycji, użytkownik czeka)."""
     text = (f"Danie: {title}\nSkładniki:\n" + "\n".join(f"{i}. {t}" for i, t in enumerate(ingredients))
@@ -666,6 +684,7 @@ do zwykłej nazwy produktu w polu name.
 - Nie zgaduj produktów, których nie widać. Zdjęcie, które nie jest paragonem - zwróć pustą listę."""
 
 
+@usage.feature("paragon")
 def receipt_from_images(jpegs: list[bytes], hints: str = "") -> AiReceipt:
     """Produkty z paragonu (zdjęcia JPEG). Działa w tle. `hints` - znane skróty z wcześniejszych paragonów."""
     content: Content = []
@@ -695,6 +714,7 @@ Działu "Inne" użyj tylko dla rzeczy, które nie pasują do żadnego innego (np
 Nazwy działów przepisuj dokładnie tak, jak na liście."""
 
 
+@usage.feature("dzialy")
 def aisles_for(names: list[str], aisles: list[str]) -> dict[int, str]:
     """Działy sklepu dla pozycji listy zakupów: {numer pozycji: dział} (tylko działy z listy)."""
     lines = [f"{i}. {name}" for i, name in enumerate(names)]

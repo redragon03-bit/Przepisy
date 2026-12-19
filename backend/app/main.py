@@ -11,8 +11,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 
-from .auth import require_auth
+from .auth import require_auth, user_from_request
 from .config import get_settings
 from .database import init_db
 from .routers import (
@@ -30,10 +31,11 @@ from .routers import (
     receipts,
     recipes,
     shopping,
+    stats,
     timers,
 )
 from .services import backup as backup_service
-from .services import images, plan_sensor, timer_notify, ytdlp_update
+from .services import images, plan_sensor, timer_notify, usage, ytdlp_update
 from .services import promotions as promotions_service
 from .services.importer import remove_stale_uploads
 
@@ -71,6 +73,34 @@ async def log_slow_requests(request: Request, call_next):
     return response
 
 
+def _usage_of(request: Request) -> int | None:
+    """Kto wysłał zapytanie (do statystyk) - zapisuje czas i ekran; None = niezalogowany."""
+    # Hasło w nagłówku (Skróty iOS, proxy HA) pomijamy: to nie korzystanie z aplikacji, a drugie
+    # sprawdzenie hasła liczyłoby złe próby podwójnie (blokada logowania)
+    if "x-app-password" in request.headers:
+        return None
+    user = user_from_request(request)
+    if user is None:
+        return None
+    account = usage.account_of(user.id)
+    usage.record_request(account, request.headers.get("x-ekran"))
+    return account
+
+
+@app.middleware("http")
+async def track_usage(request: Request, call_next):
+    """Statystyki korzystania (services/usage.py): czas w aplikacji, ekrany, AI na osobę."""
+    path = request.url.path
+    if not path.startswith("/api/") or path in ("/api/health", "/api/auth/login", "/api/auth/logout"):
+        return await call_next(request)
+    account = await run_in_threadpool(_usage_of, request)
+    token = usage.set_account(usage.BACKGROUND if account is None else account)
+    try:
+        return await call_next(request)
+    finally:
+        usage.reset_account(token)
+
+
 app.include_router(auth.router)
 app.include_router(recipes.router)
 app.include_router(ingredients.router)
@@ -86,6 +116,7 @@ app.include_router(calendar.router)
 app.include_router(promotions.router)
 app.include_router(appearance.router)
 app.include_router(receipts.router)
+app.include_router(stats.router)
 
 
 @app.get("/api/health")

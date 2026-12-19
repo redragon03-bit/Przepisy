@@ -406,3 +406,53 @@ class ActiveTimer(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     label: Mapped[str] = mapped_column(String(300))
     ends_at: Mapped[datetime]
+
+
+# Statystyki korzystania (Ustawienia → Konto i domownicy → Statystyki, services/usage.py).
+# Kolumna account: 0 = właściciel, >0 = User.id domownika, -1 = aplikacja w tle (np. nocne
+# czytanie gazetek). Bez klucza obcego, żeby zapis statystyk nigdy nie blokował usunięcia konta.
+
+
+class UsageActivity(Base):
+    """Ile czasu ktoś korzystał z aplikacji danego dnia (liczone z zapytań, patrz usage.py)."""
+
+    __tablename__ = "usage_activity"
+    __table_args__ = (UniqueConstraint("account", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account: Mapped[int]
+    day: Mapped[date]
+    seconds: Mapped[int] = mapped_column(default=0)
+    last_seen: Mapped[datetime]
+
+
+class UsageCount(Base):
+    """Licznik zdarzeń na dzień, np. "ekran:czat" (wejście na ekran) albo "zakupy" (dodane pozycje)."""
+
+    __tablename__ = "usage_counts"
+    __table_args__ = (UniqueConstraint("account", "day", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account: Mapped[int]
+    day: Mapped[date]
+    key: Mapped[str] = mapped_column(String(60))
+    count: Mapped[int] = mapped_column(default=0)
+
+
+class AiUsage(Base):
+    """Zapytania do AI na dzień: kto, do czego (feature) i które AI (provider, np. "Gemini (klucz 2)")."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (UniqueConstraint("account", "day", "feature", "provider"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account: Mapped[int]
+    day: Mapped[date]
+    feature: Mapped[str] = mapped_column(String(40))
+    provider: Mapped[str] = mapped_column(String(60))
+    # Udane odpowiedzi, błędy (wtedy pytamy następne AI) i trafienia na limit (429)
+    calls: Mapped[int] = mapped_column(default=0)
+    failures: Mapped[int] = mapped_column(default=0)
+    rate_limited: Mapped[int] = mapped_column(default=0)
+    tokens_in: Mapped[int] = mapped_column(default=0)
+    tokens_out: Mapped[int] = mapped_column(default=0)

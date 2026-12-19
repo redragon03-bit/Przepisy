@@ -4,6 +4,7 @@
 import type * as Api from "./api-types";
 import { isProxyError, reportServerProblem } from "./lib/serverStatus";
 import { claimPersonal, forgetPersonal, personId } from "./lib/personalData";
+import { screenKey } from "./lib/screen";
 
 export type IngredientLine = Api.IngredientLine;
 export type RecipeSummary = Api.RecipeSummary;
@@ -40,6 +41,8 @@ export type Promotion = Api.PromotionOut;
 export type PromoStatus = Api.PromoStatus;
 export type PromoRecipe = Api.PromoRecipe;
 export type PromoIdeas = Api.PromoIdeasOut;
+export type UsageStats = Api.UsageStats;
+export type AccountStats = Api.AccountStats;
 
 export interface ChatMessage extends Api.ChatMessage {
   // Tylko w odpowiedziach asystenta, na ekranie: polecane przepisy z bazy (serwerowi ich nie odsyłamy)
@@ -100,11 +103,13 @@ export function setUnauthorizedHandler(handler: () => void) {
 
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const isForm = body instanceof FormData;
+  const headers: Record<string, string> = { "X-Ekran": screenKey(window.location.pathname) };
+  if (body && !isForm) headers["Content-Type"] = "application/json";
   const send = () =>
     fetch(path, {
       method,
       credentials: "same-origin",
-      headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
+      headers,
       body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
@@ -170,6 +175,8 @@ export const api = {
     }),
   // Konta domowników (Ustawienia → Konta, tylko właściciel)
   listAccounts: () => request<Account[]>("GET", "/api/auth/accounts"),
+  // Statystyki korzystania (tylko właściciel); days 0 = całość
+  usageStats: (days: number) => request<UsageStats>("GET", `/api/stats?days=${days}`),
   addAccount: (name: string, password: string) => request<Account[]>("POST", "/api/auth/accounts", { name, password }),
   renameOwner: (name: string) => request<Account[]>("PATCH", "/api/auth/accounts/owner", { name }),
   updateAccount: (id: number, data: { name?: string; password?: string }) =>
