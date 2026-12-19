@@ -141,10 +141,14 @@ def _safe(action: Callable[[], None]) -> None:
     _queue.put(action)
 
 
-def flush() -> None:
-    """Czeka, aż wszystkie zlecone zapisy trafią do bazy (statystyki i testy)."""
-    if _worker is not None and _worker.is_alive():
-        _queue.join()
+def flush(timeout: float = 10) -> None:
+    """Czeka (najwyżej `timeout` sekund), aż zlecone zapisy trafią do bazy (statystyki i testy)."""
+    deadline = time.perf_counter() + timeout
+    while _worker is not None and _worker.is_alive() and _queue.unfinished_tasks:
+        if time.perf_counter() > deadline:
+            log.warning("Statystyki: zapisy jeszcze czekają w kolejce")
+            return
+        time.sleep(0.02)
 
 
 def record_request(account: int, screen: str | None) -> None:

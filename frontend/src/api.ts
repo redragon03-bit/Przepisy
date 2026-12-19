@@ -4,6 +4,7 @@
 import type * as Api from "./api-types";
 import { isProxyError, reportServerProblem } from "./lib/serverStatus";
 import { claimPersonal, forgetPersonal, personId } from "./lib/personalData";
+import { screenKey } from "./lib/screen";
 
 export type IngredientLine = Api.IngredientLine;
 export type RecipeSummary = Api.RecipeSummary;
@@ -98,16 +99,6 @@ export function claimPersonalData(status: AuthStatus): boolean {
 let onUnauthorized = () => {};
 export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
-}
-
-// Ekran aplikacji, z którego idzie zapytanie (nagłówek X-Ekran) - do statystyk korzystania
-// w Ustawienia → Konto i domownicy. Nazwy zna serwer (backend/app/services/usage.py, SCREENS).
-export function screenKey(pathname: string): string {
-  const parts = pathname.split("/").filter(Boolean);
-  if (!parts.length) return "przepisy";
-  if (parts[0] === "przepis") return parts[2] === "edytuj" ? "edycja" : parts[2] === "gotuj" ? "gotowanie" : "przepis";
-  if (parts[0] === "nowy") return "edycja";
-  return parts[0];
 }
 
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {

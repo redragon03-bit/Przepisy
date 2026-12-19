@@ -71,7 +71,17 @@ export default function StatsSheet({ onClose }: { onClose: () => void }) {
     <Sheet title="📊 Statystyki korzystania" onClose={onClose} list className="stats-sheet">
       <div className="segmented" role="group" aria-label="Okres">
         {PERIODS.map((p) => (
-          <button key={p.days} type="button" aria-pressed={period === p.days} onClick={() => setPeriod(p.days)}>
+          <button
+            key={p.days}
+            type="button"
+            aria-pressed={period === p.days}
+            onClick={() => {
+              if (p.days === period) return;
+              // Stare liczby znikają, żeby nie wyglądały na dane z nowego okresu
+              setStats(null);
+              setPeriod(p.days);
+            }}
+          >
             {p.label}
           </button>
         ))}
@@ -124,7 +134,7 @@ function PersonCard({ stats: s }: { stats: AccountStats }) {
           </li>
         ))}
         {background && s.ai_calls === 0 && <li className="muted">Bez udanych zapytań AI w tym okresie.</li>}
-        {!background && s.minutes === 0 && s.recipes_added === 0 && s.cooked === 0 && s.ai_calls === 0 && (
+        {!background && s.minutes === 0 && s.recipes_added === 0 && s.cooked === 0 && s.ai_calls === 0 && s.shopping_added === 0 && s.plan_days === 0 && (
           <li className="muted">Nic w tym okresie.</li>
         )}
       </ul>

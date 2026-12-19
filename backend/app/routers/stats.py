@@ -71,9 +71,9 @@ def _account_stats(db: Session, account: int, name: str, start: date | None) -> 
             Recipe.id, Recipe.title, func.count(CookLogEntry.id).label("n")).join(
             CookLogEntry, CookLogEntry.recipe_id == Recipe.id).filter(*cook_filter).group_by(Recipe.id).order_by(
             func.count(CookLogEntry.id).desc(), Recipe.title).limit(3)]
-        plan_filter = [_owned(MealPlanEntry.user_id, account), *after(MealPlanEntry.day, start)]
-        if start is not None:
-            plan_filter.append(MealPlanEntry.day <= date.today())
+        # Dni z planem do dziś (zaplanowane na przyszłość jeszcze się nie liczą)
+        plan_filter = [_owned(MealPlanEntry.user_id, account), *after(MealPlanEntry.day, start),
+                       MealPlanEntry.day <= date.today()]
         plan_days = db.query(func.count(func.distinct(MealPlanEntry.day))).filter(*plan_filter).scalar() or 0
 
     providers_list = sorted(providers.values(), key=lambda p: -(p.calls + p.failures + p.rate_limited))

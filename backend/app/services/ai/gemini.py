@@ -111,6 +111,8 @@ def _ask_gemini(content: Content, system: str, schema: type[BaseModel]) -> BaseM
     ]
     keys = _keys_in_order()
     for position, (number, key) in enumerate(keys):
+        # Do statystyk: odpowiedź albo błąd liczy się temu kluczowi
+        usage.note_answered_by(key_label(number))
         try:
             result = _ask_gemini_key(key, parts, system, schema, more_keys=position < len(keys) - 1)
         except _KeyFailed as exc:
@@ -120,7 +122,6 @@ def _ask_gemini(content: Content, system: str, schema: type[BaseModel]) -> BaseM
             continue
         if len(keys) > 1:
             log.info("Odpowiedział %s", key_label(number))
-        usage.note_answered_by(key_label(number))
         return result
     raise AiError("Brak klucza API Gemini.")
 

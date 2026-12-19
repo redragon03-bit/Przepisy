@@ -182,3 +182,15 @@ def test_period_and_delete_account(client, brother):
     assert client.delete(f"/api/auth/accounts/{account}").status_code == 200
     with SessionLocal() as db:
         assert db.query(UsageActivity).filter_by(account=account).count() == 0
+
+
+def test_delete_account_does_not_wait_for_locked_stats(client, brother):
+    """Zapisy statystyk w kolejce nie blokują usuwania konta (wcześniej 5 s czekania na blokadę SQLite)."""
+    import time
+
+    account = [u for u in client.get("/api/auth/accounts").json() if u["name"] == "Naszman"][0]["id"]
+    usage._safe(lambda: time.sleep(0.3))
+    usage.count("zakupy")
+    started = time.perf_counter()
+    assert client.delete(f"/api/auth/accounts/{account}").status_code == 200
+    assert time.perf_counter() - started < 2
