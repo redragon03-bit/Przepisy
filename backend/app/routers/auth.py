@@ -26,6 +26,7 @@ from ..auth import (
 from ..config import get_settings
 from ..database import get_db
 from ..models import (
+    AiUsage,
     AppSetting,
     CookLogEntry,
     ImportJob,
@@ -35,10 +36,12 @@ from ..models import (
     MemberPromoFavorite,
     Recipe,
     ShoppingItem,
+    UsageActivity,
+    UsageCount,
     User,
 )
 from ..schemas import AccountIn, AccountOut, AccountPatch, AuthStatus, LoginIn, OwnPasswordIn
-from ..services import images, timer_notify
+from ..services import images, timer_notify, usage
 
 router = APIRouter(prefix="/api/auth", tags=["logowanie"])
 
@@ -175,6 +178,10 @@ def delete_account(user_id: int, db: Session = Depends(get_db)):
     for model in (CookLogEntry, ImportJob, MealPlanEntry, ShoppingItem, MemberMark, MemberPantry,
                   MemberPromoFavorite):
         db.query(model).filter_by(user_id=user.id).delete()
+    # Jego statystyki korzystania też znikają (nowe konto mogłoby dostać ten sam numer)
+    usage.flush()
+    for model in (UsageActivity, UsageCount, AiUsage):
+        db.query(model).filter_by(account=user.id).delete()
     db.delete(user)
     db.commit()
     for filename in files:

@@ -40,6 +40,8 @@ export type Promotion = Api.PromotionOut;
 export type PromoStatus = Api.PromoStatus;
 export type PromoRecipe = Api.PromoRecipe;
 export type PromoIdeas = Api.PromoIdeasOut;
+export type UsageStats = Api.UsageStats;
+export type AccountStats = Api.AccountStats;
 
 export interface ChatMessage extends Api.ChatMessage {
   // Tylko w odpowiedziach asystenta, na ekranie: polecane przepisy z bazy (serwerowi ich nie odsyłamy)
@@ -98,13 +100,25 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
 }
 
+// Ekran aplikacji, z którego idzie zapytanie (nagłówek X-Ekran) - do statystyk korzystania
+// w Ustawienia → Konto i domownicy. Nazwy zna serwer (backend/app/services/usage.py, SCREENS).
+export function screenKey(pathname: string): string {
+  const parts = pathname.split("/").filter(Boolean);
+  if (!parts.length) return "przepisy";
+  if (parts[0] === "przepis") return parts[2] === "edytuj" ? "edycja" : parts[2] === "gotuj" ? "gotowanie" : "przepis";
+  if (parts[0] === "nowy") return "edycja";
+  return parts[0];
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const isForm = body instanceof FormData;
+  const headers: Record<string, string> = { "X-Ekran": screenKey(window.location.pathname) };
+  if (body && !isForm) headers["Content-Type"] = "application/json";
   const send = () =>
     fetch(path, {
       method,
       credentials: "same-origin",
-      headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
+      headers,
       body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
@@ -170,6 +184,8 @@ export const api = {
     }),
   // Konta domowników (Ustawienia → Konta, tylko właściciel)
   listAccounts: () => request<Account[]>("GET", "/api/auth/accounts"),
+  // Statystyki korzystania (tylko właściciel); days 0 = całość
+  usageStats: (days: number) => request<UsageStats>("GET", `/api/stats?days=${days}`),
   addAccount: (name: string, password: string) => request<Account[]>("POST", "/api/auth/accounts", { name, password }),
   renameOwner: (name: string) => request<Account[]>("PATCH", "/api/auth/accounts/owner", { name }),
   updateAccount: (id: number, data: { name?: string; password?: string }) =>

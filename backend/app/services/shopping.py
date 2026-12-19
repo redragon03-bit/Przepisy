@@ -16,7 +16,7 @@ from ..auth import CurrentUser, owned
 from ..config import get_settings
 from ..database import fold
 from ..models import Ingredient, MealPlanEntry, Recipe, ShoppingItem
-from . import kitchen
+from . import kitchen, usage
 from .aisles import OTHER, aisle
 from .ingredients import find_ingredient, product_name, similar
 from .kitchen import OWNER
@@ -223,6 +223,7 @@ def add_recipe(db: Session, recipe: Recipe, factor: float = 1, skip_staples: boo
             if recipe.title not in same.recipes.split(", "):
                 same.recipes = f"{same.recipes}, {recipe.title}" if same.recipes else recipe.title
         changed += 1
+    usage.count("zakupy", changed)
     return changed
 
 

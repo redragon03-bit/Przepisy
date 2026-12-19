@@ -33,6 +33,11 @@ def client():
 
     ingredients._different_file().unlink(missing_ok=True)
     auth.forget_owner_name()
+    # Statystyki korzystania: zapisy z poprzedniego testu kończymy przed czyszczeniem bazy
+    from app.services import usage
+
+    usage.flush()
+    usage.forget()
     Base.metadata.drop_all(engine)
     init_db()
     with TestClient(app) as test_client:

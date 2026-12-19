@@ -6,6 +6,7 @@ import anthropic
 from pydantic import BaseModel
 
 from ...config import get_settings
+from .. import usage
 from .base import _URL, SEARCH_PROMPT, AiError, Content, _timeout
 
 
@@ -35,6 +36,7 @@ def _ask_claude(content: Content, system: str, schema: type[BaseModel]) -> BaseM
     except anthropic.AuthenticationError as exc:
         raise AiError("Nieprawidłowy klucz API Anthropic.") from exc
     except anthropic.RateLimitError as exc:
+        usage.note_rate_limit()
         raise AiError("Za dużo zapytań do AI - spróbuj za chwilę.") from exc
     except anthropic.APITimeoutError as exc:
         raise AiError("Claude nie odpowiedział na czas.") from exc
@@ -43,6 +45,9 @@ def _ask_claude(content: Content, system: str, schema: type[BaseModel]) -> BaseM
     except anthropic.APIStatusError as exc:
         raise AiError(f"Błąd AI: {exc.message}") from exc
 
+    spent = getattr(response, "usage", None)
+    if spent is not None:
+        usage.note_tokens(spent.input_tokens, spent.output_tokens)
     if response.stop_reason == "refusal":
         raise AiError("AI odmówiło przetworzenia tego materiału.")
     if response.stop_reason == "max_tokens" or response.parsed_output is None:

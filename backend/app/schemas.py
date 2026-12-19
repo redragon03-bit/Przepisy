@@ -643,3 +643,56 @@ class AccountPatch(BaseModel):
 class OwnPasswordIn(BaseModel):
     old_password: str
     new_password: str = Field(min_length=4, max_length=200)
+
+
+class StatCount(BaseModel):
+    """Jedna pozycja statystyk, np. ekran "Czat" i ile razy na nim był(a)."""
+
+    key: str
+    label: str
+    count: int
+
+
+class AiProviderStat(BaseModel):
+    provider: str = Field(description='Np. "Gemini (klucz 2)", "Groq"')
+    calls: int = Field(description="Udane odpowiedzi")
+    failures: int = Field(description="Błędy - wtedy aplikacja pytała następne AI")
+    rate_limited: int = Field(description="Ile razy AI odpowiedziało: wyczerpany limit (429)")
+    tokens_in: int
+    tokens_out: int
+
+
+class TopRecipe(BaseModel):
+    id: int
+    title: str
+    count: int
+
+
+class AccountStats(BaseModel):
+    """Statystyki jednej osoby; account 0 = właściciel, -1 = aplikacja w tle."""
+
+    account: int
+    name: str
+    active_days: int
+    minutes: int
+    last_seen: datetime | None
+    recipes_added: int
+    recipes_by_source: list[StatCount]
+    cooked: int
+    top_cooked: list[TopRecipe]
+    ai_calls: int
+    ai_failures: int
+    ai_rate_limited: int
+    ai_tokens: int
+    ai_features: list[StatCount]
+    ai_providers: list[AiProviderStat]
+    screens: list[StatCount]
+    shopping_added: int
+    plan_days: int
+
+
+class UsageStats(BaseModel):
+    days: int = Field(description="Okres: 7, 30 albo 0 = całość")
+    since: date | None
+    tracking_since: date | None = Field(description="Od kiedy aplikacja liczy czas, ekrany i AI")
+    accounts: list[AccountStats]

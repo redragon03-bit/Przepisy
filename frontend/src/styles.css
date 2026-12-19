@@ -2856,6 +2856,66 @@ body:has(.fab) .back-to-top {
   margin: 8px 4px;
 }
 
+/* Wiersz ustawień jako przycisk (np. Statystyki korzystania) */
+button.settings-row {
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+/* Ustawienia → Konto i domownicy → Statystyki */
+.stats-card {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.stats-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.stats-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.stats-tile b {
+  font-size: calc(18px * var(--s-body));
+}
+
+.stats-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.stats-lines li + li {
+  margin-top: 4px;
+}
+
+.stats-limit {
+  color: var(--danger);
+}
+
 /* Ustawienia → Konta */
 .account-list {
   list-style: none;

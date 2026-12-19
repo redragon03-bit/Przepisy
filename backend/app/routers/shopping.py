@@ -16,7 +16,7 @@ from ..schemas import (
     ShoppingItemPatch,
     ShoppingResult,
 )
-from ..services import aisle_guess, promotions, shopping
+from ..services import aisle_guess, promotions, shopping, usage
 from ..services.aisles import aisle, aisle_order
 from ..services.ingredients import guess_ingredient_name
 from ..services.kitchen import OWNER
@@ -119,6 +119,7 @@ def sync(background: BackgroundTasks, db: Session = Depends(get_db)):
 def add_item(data: ShoppingItemIn, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
     last = _last_id(db)
     item = ShoppingItem(text=data.text.strip(), user_id=user.id)
+    usage.count("zakupy")
     db.add(item)
     # Dopisane do listy = nie ma tego w domu
     shopping.not_bought(db, [item], user)

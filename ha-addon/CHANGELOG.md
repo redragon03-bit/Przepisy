@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.31.0
+
+- Ustawienia → Konto i domownicy → „Statystyki korzystania” (tylko właściciel): kto ile czasu korzysta, ile przepisów dodał i ugotował, z czego korzysta najczęściej.
+- Zużycie AI na osobę: do czego (import, czat, plan…), które AI odpowiadało, tokeny i ile razy trafiło na limit, z podziałem na klucze Gemini.
+- Czas, ekrany, AI i zakupy aplikacja zaczyna liczyć od tej wersji; przepisy i gotowanie widać też wstecz.
+
 ## 0.30.1
 
 - Zakupy: lista sama usuwa powtórzenia (np. dwa razy „Pomelo żółte”), także dopisane w Home Assistant albo z przepisu.

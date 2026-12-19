@@ -20,6 +20,28 @@ export interface AccountPatch {
   password?: string | null;
 }
 
+// Statystyki jednej osoby; account 0 = właściciel, -1 = aplikacja w tle.
+export interface AccountStats {
+  account: number;
+  name: string;
+  active_days: number;
+  minutes: number;
+  last_seen: string | null;
+  recipes_added: number;
+  recipes_by_source: StatCount[];
+  cooked: number;
+  top_cooked: TopRecipe[];
+  ai_calls: number;
+  ai_failures: number;
+  ai_rate_limited: number;
+  ai_tokens: number;
+  ai_features: StatCount[];
+  ai_providers: AiProviderStat[];
+  screens: StatCount[];
+  shopping_added: number;
+  plan_days: number;
+}
+
 export interface AiIngredient {
   // Linijka po polsku do wyświetlenia, np. '200 g mąki pszennej'
   text: string;
@@ -33,6 +55,19 @@ export interface AiIngredient {
   original_text: string;
   // Część dania, do której należy składnik, np. 'Ciasto', 'Krem', 'Sos'; '' gdy przepis nie ma części
   section?: string;
+}
+
+export interface AiProviderStat {
+  // Np. "Gemini (klucz 2)", "Groq"
+  provider: string;
+  // Udane odpowiedzi
+  calls: number;
+  // Błędy - wtedy aplikacja pytała następne AI
+  failures: number;
+  // Ile razy AI odpowiedziało: wyczerpany limit (429)
+  rate_limited: number;
+  tokens_in: number;
+  tokens_out: number;
 }
 
 export interface AiRecipe {
@@ -588,6 +623,13 @@ export interface StapleIn {
   name: string;
 }
 
+// Jedna pozycja statystyk, np. ekran "Czat" i ile razy na nim był(a).
+export interface StatCount {
+  key: string;
+  label: string;
+  count: number;
+}
+
 export interface StepIn {
   text: string;
   section?: string;
@@ -621,9 +663,24 @@ export interface TimerIn {
   seconds: number;
 }
 
+export interface TopRecipe {
+  id: number;
+  title: string;
+  count: number;
+}
+
 export interface UrlImportIn {
   url: string;
   force?: boolean;
+}
+
+export interface UsageStats {
+  // Okres: 7, 30 albo 0 = całość
+  days: number;
+  since: string | null;
+  // Od kiedy aplikacja liczy czas, ekrany i AI
+  tracking_since: string | null;
+  accounts: AccountStats[];
 }
 
 export interface VariantIn {
