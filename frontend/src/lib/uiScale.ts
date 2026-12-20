@@ -22,14 +22,26 @@ export const SCALE_MAX = 200;
 export const SCALE_STEP = 5;
 const KEY = "ui-scale";
 
-export const DEFAULT_SCALES: Scales = Object.fromEntries(SCALE_GROUPS.map((g) => [g.key, 100])) as Scales;
+// Domyślne wielkości = to, co Darek wybrał u siebie (log „Wygląd” w dodatku, grudzień 2026).
+// Każdy może je dalej zmienić; „Przywróć domyślne” wraca do tych wartości.
+export const DEFAULT_SCALES: Scales = {
+  title: 90,
+  body: 85,
+  list: 95,
+  small: 95,
+  kitchen: 95,
+  timer: 95,
+  chat: 95,
+  check: 95,
+  space: 95,
+};
 
 export function clampScale(value: number): number {
   const stepped = Math.round(value / SCALE_STEP) * SCALE_STEP;
   return Math.min(SCALE_MAX, Math.max(SCALE_MIN, stepped));
 }
 
-// Zapisane ustawienia; brakujące lub zepsute wartości = 100%
+// Zapisane ustawienia; brakujące lub zepsute wartości = domyślne
 export function parseScales(raw: string | null): Scales {
   const scales = { ...DEFAULT_SCALES };
   if (!raw) return scales;
@@ -66,10 +78,10 @@ export function applyScales(scales: Scales) {
   for (const g of SCALE_GROUPS) root.setProperty(`--s-${g.key}`, String(scales[g.key] / 100));
 }
 
-// "Tytuły 90% · Odstępy 80%" - tylko to, co różni się od 100%
+// "Tytuły 100% · Odstępy 80%" - tylko to, co różni się od domyślnych
 export function scalesSummary(scales: Scales): string {
-  const changed = SCALE_GROUPS.filter((g) => scales[g.key] !== 100).map((g) => `${g.label} ${scales[g.key]}%`);
-  return changed.length ? changed.join(" · ") : "wszystko 100%";
+  const changed = SCALE_GROUPS.filter((g) => scales[g.key] !== DEFAULT_SCALES[g.key]).map((g) => `${g.label} ${scales[g.key]}%`);
+  return changed.length ? changed.join(" · ") : "wszystko domyślne";
 }
 
 // Opis ekranu do logu na serwerze, np. "iPhone 428×926 @3"

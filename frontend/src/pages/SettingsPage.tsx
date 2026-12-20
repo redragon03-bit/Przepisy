@@ -75,7 +75,7 @@ function SettingsHome({ auth, onLogout }: Props) {
         if (!owner) return `${auth.user_name} · zmiana hasła`;
         return auth.auth_required ? `${auth.user_name} · konta domowników` : "Konta działają, gdy jest hasło";
       case "wyglad": {
-        const sizes = scalesSummary(loadScales()) === scalesSummary(DEFAULT_SCALES) ? "wielkość 100%" : "wielkość zmieniona";
+        const sizes = scalesSummary(loadScales()) === scalesSummary(DEFAULT_SCALES) ? "wielkość domyślna" : "wielkość zmieniona";
         return `Motyw: ${themeById(loadTheme().theme).label} · ${sizes}`;
       }
       case "zakupy": {

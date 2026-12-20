@@ -145,7 +145,7 @@ export default function AppearanceSection() {
         {saved && <span className="muted"> · zapisane w logu {saved}</span>}
       </p>
       <button type="button" className="small" onClick={() => setScales({ ...DEFAULT_SCALES })} disabled={scalesSummary(scales) === scalesSummary(DEFAULT_SCALES)}>
-        Przywróć 100%
+        Przywróć domyślne
       </button>
     </section>
   );
