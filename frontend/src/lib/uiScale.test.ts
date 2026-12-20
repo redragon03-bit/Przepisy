@@ -28,3 +28,11 @@ test("domyślne wielkości: mniejszy tekst, ale wszystko w granicach i co 5%", (
   assert.equal(DEFAULT_SCALES.title, 90);
   assert.equal(DEFAULT_SCALES.body, 85);
 });
+
+test("zapis samych 100% sprzed 0.31.2 = nowe domyślne, ale jedna zmieniona grupa zostaje wyborem", () => {
+  const allHundred = JSON.stringify(Object.fromEntries(Object.keys(DEFAULT_SCALES).map((k) => [k, 100])));
+  assert.deepEqual(parseScales(allHundred), DEFAULT_SCALES);
+  const s = parseScales(JSON.stringify({ title: 100, body: 110 }));
+  assert.equal(s.title, 100);
+  assert.equal(s.body, 110);
+});

@@ -47,6 +47,10 @@ export function parseScales(raw: string | null): Scales {
   if (!raw) return scales;
   try {
     const saved = JSON.parse(raw) as Record<string, unknown>;
+    // Przed 0.31.2 ekran Wygląd zapisywał komplet 100% już przy samym otwarciu - taki zapis to
+    // dawne domyślne, nie wybór, więc dostaje nowe domyślne
+    const values = Object.values(saved);
+    if (values.length > 0 && values.every((v) => v === 100)) return scales;
     for (const g of SCALE_GROUPS) {
       const v = saved[g.key];
       if (typeof v === "number" && Number.isFinite(v)) scales[g.key] = clampScale(v);
