@@ -12,6 +12,7 @@ from ..database import get_db
 from ..schemas import PantryItem, ReceiptApplyIn, ReceiptScanOut, ReceiptSettingsIn, ReceiptSettingsOut
 from ..services import kitchen, receipts
 from ..services.ingredients import normalize_name
+from ..services.uploads import read_limited
 from .pantry import pantry_item
 
 router = APIRouter(prefix="/api/receipts", tags=["paragony"], dependencies=[Depends(require_auth)])
@@ -56,10 +57,7 @@ def scan(
         raise HTTPException(400, f"Wybierz od 1 do {receipts.MAX_PHOTOS} zdjęć jednego paragonu")
     if receipts.used_today(db, user) >= receipts.DAILY_LIMIT:
         raise HTTPException(429, f"Dziś odczytano już {receipts.DAILY_LIMIT} paragonów - spróbuj jutro.")
-    for upload in files:
-        if (upload.size or 0) > MAX_FILE_BYTES:
-            raise HTTPException(400, f"Plik {upload.filename} jest za duży (max 20 MB)")
-    photos = [upload.file.read() for upload in files]
+    photos = [read_limited(u, MAX_FILE_BYTES, f"Plik {u.filename} jest za duży (max 20 MB)") for u in files]
     receipts.count_use(db, user)
     db.commit()
     result = receipts.start(user)

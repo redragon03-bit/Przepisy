@@ -1,6 +1,5 @@
 """API promocji z gazetek: lista produktów w promocji, przepisy z nimi i pomysły od AI."""
 
-import itertools
 import logging
 from datetime import datetime, timedelta
 
@@ -26,6 +25,7 @@ from ..schemas import (
 from ..services import ai, promotions, shopping, usage
 from ..services.aisles import OTHER, aisle, aisle_order
 from ..services.categories import category_names
+from ..services.job_results import JobResults
 from ..services.kitchen import Marks
 from .recipes import to_summary
 from .shopping import to_out as shopping_out
@@ -235,8 +235,7 @@ def add_to_shopping(promo_id: int, db: Session = Depends(get_db), user: CurrentU
 
 # Pomysły od AI układają się w tle (jak plan tygodnia - Safari zrywa połączenie po minucie).
 # Wyniki trzymamy w pamięci: to propozycje, zapisuje je dopiero użytkownik.
-_ideas: dict[int, PromoIdeasOut] = {}
-_next_id = itertools.count(1)
+_ideas: JobResults[PromoIdeasOut] = JobResults()
 # Tyle produktów z promocji najwyżej widzi AI (darmowe limity)
 MAX_IDEA_PRODUCTS = 150
 
@@ -255,7 +254,9 @@ def promo_lines(promos: list[Promotion]) -> str:
 
 
 def _run_ideas(ideas_id: int, data: PromoIdeasIn) -> None:
-    result = _ideas[ideas_id]
+    result = _ideas.peek(ideas_id)
+    if result is None:
+        return
     try:
         with SessionLocal() as db:
             promos = [p for p in promotions.current(db)
@@ -275,17 +276,17 @@ def _run_ideas(ideas_id: int, data: PromoIdeasIn) -> None:
 
 
 @router.post("/ideas", response_model=PromoIdeasOut, status_code=202)
-def ideas(data: PromoIdeasIn, background: BackgroundTasks):
+def ideas(data: PromoIdeasIn, background: BackgroundTasks, user: CurrentUser = Depends(current_user)):
     """AI wymyśla nowe obiady z produktów w promocji (w tle). Zapis: POST /api/chat/save."""
-    result = PromoIdeasOut(id=next(_next_id), status="running", error="", text="", recipes=[])
-    _ideas[result.id] = result
+    result = PromoIdeasOut(id=_ideas.new_id(), status="running", error="", text="", recipes=[])
+    _ideas.add(result.id, user, result)
     background.add_task(_run_ideas, result.id, data)
     return result
 
 
 @router.get("/ideas/{ideas_id}", response_model=PromoIdeasOut)
-def get_ideas(ideas_id: int):
-    result = _ideas.get(ideas_id)
+def get_ideas(ideas_id: int, user: CurrentUser = Depends(current_user)):
+    result = _ideas.get(ideas_id, user)
     if result is None:
         raise HTTPException(404, "Te pomysły już wygasły - poproś o nowe")
     return result
