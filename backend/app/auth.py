@@ -193,6 +193,8 @@ def record_login(client: str, success: bool) -> None:
 # na liście przepisów) otwierałoby bazę. Zmiana lub usunięcie konta czyści wpis od razu.
 MEMBER_CACHE_SECONDS = 30
 _members: dict[int, tuple[float, tuple[int, str, str] | None]] = {}
+# Zwiększane przy każdej zmianie kont: odczyt z bazy sprzed zmiany nie trafi już do pamięci
+_generation = [0]
 
 
 def _member(user_id) -> tuple[int, str, str] | None:
@@ -205,17 +207,20 @@ def _member(user_id) -> tuple[int, str, str] | None:
     cached = _members.get(user_id)
     if cached and cached[0] > now:
         return cached[1]
+    generation = _generation[0]
     with SessionLocal() as db:
         user = db.get(User, user_id)
         member = (user.id, user.password_hash, user.name) if user else None
     if len(_members) > 100:
         _members.clear()
-    _members[user_id] = (now + MEMBER_CACHE_SECONDS, member)
+    if generation == _generation[0]:
+        _members[user_id] = (now + MEMBER_CACHE_SECONDS, member)
     return member
 
 
 def forget_members() -> None:
     """Po zmianie kont (hasło, nazwa, usunięcie, przywrócenie kopii) i w testach."""
+    _generation[0] += 1
     _members.clear()
 
 

@@ -26,7 +26,9 @@ def _extract_info(url: str) -> dict:
     # yt-dlp ma własnego klienta HTTP, bez kontroli z fetcher.py - adres sprawdzamy sami
     fetcher.ensure_internet_host(urlparse(url).hostname or "")
     options = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
-               "socket_timeout": 20}
+               "socket_timeout": 20,
+               # Bez ogólnego ekstraktora: przekierowanie z serwisu na obcą stronę nie zostanie pobrane
+               "allowed_extractors": ["default", "-generic"]}
     # Najnowszy yt-dlp, jaki mamy - aplikacja pobiera go co tydzień (patrz ytdlp_update.py)
     with ytdlp_update.module().YoutubeDL(options) as ydl:
         return ydl.extract_info(url, download=False)

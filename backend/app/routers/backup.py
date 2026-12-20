@@ -70,7 +70,8 @@ def restore_backup(file: UploadFile):
         try:
             result = RestoreResult(recipes=backup.restore_zip(zip_path))
             forget_owner_name()  # nazwa właściciela przyszła z kopii
-            forget_members()  # konta domowników też
             return result
         except backup.RestoreError as exc:
             raise HTTPException(400, str(exc)) from exc
+        finally:
+            forget_members()  # konta domowników mogły się zmienić, także gdy przywracanie padło w połowie

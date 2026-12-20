@@ -115,7 +115,12 @@ def test_member_cache_skips_database(client, monkeypatch):
     assert brother.get("/api/auth/status").status_code == 200
     opened = []
     real = auth.SessionLocal
-    monkeypatch.setattr(auth, "SessionLocal", lambda: opened.append(1) or real())
+
+    def counting_session():
+        opened.append(1)
+        return real()
+
+    monkeypatch.setattr(auth, "SessionLocal", counting_session)
     assert brother.get("/api/recipes").status_code == 200
     assert opened == []  # konto z pamięci, bez otwierania bazy w auth
 
@@ -154,3 +159,23 @@ def test_addon_options_match_config():
     fields = set(Settings.model_fields)
     missing = [env for env in HA_OPTION_TO_ENV.values() if env.lower() not in fields]
     assert missing == []
+
+
+def test_member_cache_skips_stale_read(client, monkeypatch):
+    """Odczyt konta sprzed jego zmiany nie zostaje w pamięci."""
+    _brother(client)
+    member_id = next(a["id"] for a in client.get("/api/auth/accounts").json() if a["name"] == "Naszman")
+    auth.forget_members()
+    real = auth.SessionLocal
+
+    def change_during_read():
+        auth.forget_members()  # konto zmienione w trakcie odczytu
+        return real()
+
+    monkeypatch.setattr(auth, "SessionLocal", change_during_read)
+    assert auth._member(member_id) is not None
+    assert member_id not in auth._members
+
+
+def test_calendar_bad_token_is_404(client):
+    assert client.get("/api/calendar.ics", params={"token": "żółć"}).status_code == 404

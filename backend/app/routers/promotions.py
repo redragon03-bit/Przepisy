@@ -146,7 +146,8 @@ def get_status(db: Session = Depends(get_db)):
     )
 
 
-# Domownik może sprawdzić gazetki ręcznie najwyżej raz na tyle czasu (darmowe limity AI)
+# Domownik może sprawdzić gazetki ręcznie najwyżej raz na tyle czasu od ostatniego sprawdzenia
+# (także nocnego, automatycznego) - oszczędza darmowe limity AI
 MEMBER_REFRESH_COOLDOWN = timedelta(hours=1)
 
 

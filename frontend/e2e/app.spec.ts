@@ -1792,3 +1792,17 @@ test("statystyki korzystania: wiersz w Konto i domownicy otwiera panel z okresem
   await expect(page.getByRole("button", { name: "7 dni" })).toHaveAttribute("aria-pressed", "true");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/statystyki.png` });
 });
+
+test("kalendarz: „zmień adres” daje nowy adres, a stary przestaje działać", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await login(page);
+  const before = ((await (await server.get("/api/calendar/link")).json()) as { path: string }).path;
+  await page.goto("/ustawienia/informacje");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "zmień adres" }).click();
+  await expect(page.getByText("Nowy adres skopiowany")).toBeVisible();
+  const after = ((await (await server.get("/api/calendar/link")).json()) as { path: string }).path;
+  expect(after).not.toBe(before);
+  expect((await server.get(before)).status()).toBe(404);
+  expect((await server.get(after)).status()).toBe(200);
+});

@@ -61,5 +61,6 @@ W aplikacji: Ustawienia → „Plan posiłków jako kalendarz” → kopiuj adre
 integrację **Remote calendar** (Kalendarz zdalny) i wklej ten adres, zmieniając początek
 na `http://127.0.0.1:8000` (HA pobiera plik bezpośrednio z dodatku). Zmiana hasła
 aplikacji zmienia też adres kalendarza. Gdy adres wyciekł, stuknij „zmień adres”: stary
-przestaje działać, a nowy trzeba wkleić w integracji w HA.
+przestaje działać, a nowy trzeba wkleić w integracji w HA. Przywrócenie starszej kopii
+zapasowej przywraca też adres z tamtej chwili - po nim stuknij „zmień adres” jeszcze raz.
 

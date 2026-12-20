@@ -64,7 +64,7 @@ def reset_calendar_link(db: Session = Depends(get_db)):
 @router.get("/calendar.ics")
 def calendar_ics(request: Request, token: str = "", app: str = "", db: Session = Depends(get_db)):
     """`app` = adres aplikacji do linków w wydarzeniach (HA pobiera plik z innego adresu niż telefon)."""
-    if not hmac.compare_digest(token, calendar_token(db)):
+    if not hmac.compare_digest(token.encode(), calendar_token(db).encode()):
         raise HTTPException(404)
     start, end = calendar_feed.window()
     entries = (
