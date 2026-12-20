@@ -44,8 +44,14 @@ def product_words(text: str) -> list[str]:
 
 
 def same_word(a: str, b: str) -> bool:
-    """Ten sam wyraz w innej formie ('karkówka'/'karkówki', 'czosnek'/'czosnku'), ale nie zdrobnienie
-    ani przymiotnik ('oliwa'/'oliwki', 'pomidor'/'pomidorowy'). Tak samo w aplikacji (similar.ts)."""
+    """Ten sam wyraz w innej formie ('karkówka'/'karkówki', 'czosnek'/'czosnku', 'ser'/'sera'), ale nie
+    zdrobnienie ani przymiotnik ('oliwa'/'oliwki', 'pomidor'/'pomidorowy'). Tak samo w aplikacji (similar.ts)."""
+    if a == b or _short_form(a, b):
+        return True
+    return _forms_match(a, b) or _forms_match(_fleeting(a), _fleeting(b))
+
+
+def _forms_match(a: str, b: str) -> bool:
     if a == b:
         return True
     if not similar_word(a, b):
@@ -58,6 +64,24 @@ def same_word(a: str, b: str) -> bool:
         if _OTHER_PRODUCT.match(rest) and "k" not in other:
             return False
     return True
+
+
+def _fleeting(word: str) -> str:
+    """Ruchome 'e': 'czosnek' -> 'czosnk' (jak w 'czosnku'), 'jajek' -> 'jajk' (jak w 'jajka')."""
+    return re.sub(r"([^aeiouy])e([kc])$", r"\1\2", word)
+
+
+# Po zdjęciu ogonków "mak" i "mąka" mają tę samą podstawę - łączymy tylko formy jednego wyrazu
+_AMBIGUOUS = {"mak": [{"maka", "maki", "make"}, {"mak", "maku"}]}
+
+
+def _short_form(a: str, b: str) -> bool:
+    """Krótkie wyrazy różniące się samą końcówką: 'ser'/'sera', 'mąka'/'mąki', 'sól'/'soli', 'feta'/'fety'."""
+    base_a, base_b = re.sub(r"[aeiouy]$", "", a), re.sub(r"[aeiouy]$", "", b)
+    if base_a != base_b or len(base_a) < 3:
+        return False
+    groups = _AMBIGUOUS.get(base_a)
+    return any(a in forms and b in forms for forms in groups) if groups else True
 
 
 def same_product(a: str, b: str) -> bool:
@@ -89,6 +113,10 @@ def covers(have: str, needed: str) -> bool:
     """
     if needed == have:
         return True
+    # "śmietana 18%" nie wystarczy na "śmietanę 30%" (bez procentów po którejś stronie - wystarczy)
+    percent_have, percent_needed = _percents(have), _percents(needed)
+    if percent_have and percent_needed and not percent_have & percent_needed:
+        return False
     general, specific = product_words(have), product_words(needed)
     if _contains(general, specific):
         return True
@@ -98,6 +126,12 @@ def covers(have: str, needed: str) -> bool:
            if w and w not in _UNITS and not w[0].isdigit()]
     return (len(specific) > 1 and specific[0] in _KINDS and len(raw) > 1 and raw[1] not in _FILLER
             and _contains(general, specific[1:]))
+
+
+def _percents(text: str) -> set[float]:
+    """'30%' -> {30}, '3,2%' -> {3.2}, '12-18%' -> {12, 18}."""
+    found = re.findall(r"(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*%", text)
+    return {float(n.replace(",", ".")) for pair in found for n in pair if n}
 
 
 def _contains(general: list[str], specific: list[str]) -> bool:
@@ -121,8 +155,20 @@ def _part_in_stock(haves: list[str], exact: set[str], part: str) -> bool:
     return False
 
 
+# Dopisek po przecinku, a nie osobny produkt: "cebula, posiekana", "papryka czerwona, żółta" -
+# same przymiotniki i imiesłowy (jak isDescription w similar.ts)
+_DESCRIPTION = re.compile(r"(?:[oa]n|[eiy]t|lt|rt|ow|ial)[aeyi]$")
+# Rzeczowniki z taką samą końcówką
+_NOT_DESCRIPTION = {"smietana", "mieta", "tarta"}
+
+
+def _is_description(part: str) -> bool:
+    words = product_words(part)
+    return bool(words) and all(_DESCRIPTION.search(w) and w not in _NOT_DESCRIPTION for w in words)
+
+
 def in_stock(haves: list[str], needed: str, staples: list[str] = ()) -> bool:
-    """Czy w domu jest wszystko na składnik: 'sól i pieprz' wymaga obu.
+    """Czy w domu jest wszystko na składnik: 'sól i pieprz' (albo 'sól, pieprz') wymaga obu.
 
     `staples` ("Zawsze w domu") liczą się tylko dokładnie: 'cukier' nie pokrywa 'cukru pudru'.
     Tak samo w aplikacji (similar.ts: inStock).
@@ -130,10 +176,12 @@ def in_stock(haves: list[str], needed: str, staples: list[str] = ()) -> bool:
     exact = {fold(s) for s in staples}
     if fold(needed) in exact:
         return True
-    parts = [p for p in re.split(r"\s+(?:i|oraz)\s+", re.sub(r"\(.*?\)", " ", needed)) if p.strip()]
+    # Przecinek dziesiętny ("mleko 3,2%") niczego nie dzieli, a dopisek po przecinku ("cebula, posiekana") się nie liczy
+    split = re.split(r"\s*,(?!\d)\s*|\s+(?:i|oraz)\s+", re.sub(r"\(.*?\)", " ", needed), flags=re.I)
+    parts = [p for i, p in enumerate(split) if p.strip() and not (i > 0 and _is_description(p))]
     if len(parts) > 1:
         return all(_part_in_stock(haves, exact, part) for part in parts)
-    return _part_in_stock(haves, exact, needed)
+    return _part_in_stock(haves, exact, parts[0] if len(parts) == 1 else needed)
 
 
 def find_recipes(db: Session, have_names: list[str], max_missing: int = 2,

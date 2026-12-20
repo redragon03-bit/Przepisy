@@ -16,6 +16,29 @@ async function addRecipe(title: string, ingredients: string[], steps: string[], 
   return (await response.json()) as { id: number };
 }
 
+// Dane offline aplikacji w IndexedDB (lib/offlineStore.ts): odczyt i usunięcie jednego klucza
+async function offlineData(page: Page, key: string, remove = false): Promise<string | null> {
+  return page.evaluate(
+    ([k, del]) =>
+      new Promise<string | null>((resolve) => {
+        const req = indexedDB.open("smocza-strawa", 1);
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          const tx = req.result.transaction("dane", del ? "readwrite" : "readonly");
+          const get = tx.objectStore("dane").get(k);
+          get.onsuccess = () => {
+            if (del) tx.objectStore("dane").delete(k);
+            tx.oncomplete = () => {
+              req.result.close();
+              resolve((get.result as string | undefined) ?? null);
+            };
+          };
+        };
+      }),
+    [key, remove] as const,
+  );
+}
+
 async function login(page: Page) {
   await page.goto("/");
   await page.getByPlaceholder("Hasło").fill("test");
@@ -406,6 +429,29 @@ test("otwarty wcześniej przepis działa bez internetu", async ({ page, context 
   await context.setOffline(true);
   // Lista i przepis z pamięci telefonu
   await page.getByPlaceholder("Szukaj w przepisach…").fill("sałatka");
+  await page.locator(".grid .card", { hasText: "Sałatka grecka" }).click();
+  await expect(page.getByText("200 g fety")).toBeVisible();
+  await context.setOffline(false);
+  // Przepisy leżą w IndexedDB, a nie w localStorage (tam Safari daje tylko ok. 5 MB)
+  await expect.poll(async () => (await offlineData(page, "offline-recipes")) ?? "").toContain("Sałatka grecka");
+  expect(await page.evaluate(() => localStorage.getItem("offline-recipes"))).toBeNull();
+});
+
+test("przepisy offline z localStorage przenoszą się do IndexedDB", async ({ page, context }) => {
+  await login(page);
+  await page.locator(".grid .card", { hasText: "Sałatka grecka" }).click();
+  await expect(page.getByText("200 g fety")).toBeVisible();
+  // Stan sprzed aktualizacji: przepisy w localStorage, w IndexedDB pusto
+  const saved = await offlineData(page, "offline-recipes", true);
+  expect(saved).toContain("Sałatka grecka");
+  await page.evaluate((value) => localStorage.setItem("offline-recipes", value), saved!);
+  await page.reload();
+  await expect(page.getByText("200 g fety")).toBeVisible();
+  await expect.poll(async () => (await offlineData(page, "offline-recipes")) ?? "").toContain("Sałatka grecka");
+  expect(await page.evaluate(() => localStorage.getItem("offline-recipes"))).toBeNull();
+  // Przeniesiony przepis działa bez internetu
+  await page.getByRole("button", { name: "‹ Wróć" }).click();
+  await context.setOffline(true);
   await page.locator(".grid .card", { hasText: "Sałatka grecka" }).click();
   await expect(page.getByText("200 g fety")).toBeVisible();
   await context.setOffline(false);
@@ -814,6 +860,8 @@ test("po wygaśnięciu sesji inna osoba na tym telefonie nie widzi cudzych danyc
   await expect.poll(() => page.evaluate(() => localStorage.getItem("personal-owner"))).toMatch(/^user:\d+$/);
   expect(await page.evaluate(() => localStorage.getItem("chat-messages"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("screen-cache:plan"))).toBeNull();
+  // Zapamiętane ekrany leżą w IndexedDB - tam też nic nie zostaje
+  await expect.poll(() => offlineData(page, "screen-cache:plan")).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("ui-scale"))).toBe("110");
   // Zwykłe wylogowanie: dane Zosi znikają, a aplikacja wraca do logowania od zera
   await page.evaluate(() => localStorage.setItem("chat-messages", "[]"));
@@ -1424,7 +1472,7 @@ test("co ugotuję i promocje: zapamiętane wyniki od razu, a bez nich błąd zam
 
   // Bez zapamiętanych danych i z błędem serwera: komunikat i „Spróbuj ponownie” zamiast „Ładowanie…”
   hang = false;
-  await page.evaluate(() => localStorage.removeItem("screen-cache:promotions"));
+  await offlineData(page, "screen-cache:promotions", true);
   await page.route("**/api/promotions", (route) => route.fulfill({ status: 500, json: { detail: "Błąd serwera" } }));
   await page.reload();
   await expect(page.getByText("Błąd serwera")).toBeVisible();

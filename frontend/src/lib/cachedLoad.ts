@@ -1,15 +1,17 @@
 import { DependencyList, useCallback, useEffect, useRef, useState } from "react";
+import { offlineStore } from "./offlineStore";
 
 // Dane ekranu zapamiętane w telefonie: przy wejściu pokazujemy od razu ostatnie wyniki,
 // a świeże z serwera podmieniamy w tle. Przez Tailscale odpowiedź potrafi iść kilka sekund
 // (albo wcale, gdy dodatek się aktualizuje) - wtedy ekran nie wisi na „Ładowanie…”.
+// Zapis w IndexedDB (offlineStore), żeby duże wyniki nie zapychały localStorage.
 const PREFIX = "screen-cache:";
 // Po tylu sekundach bez odpowiedzi (i bez zapamiętanych danych) pokazujemy błąd z „Spróbuj ponownie”
 export const SLOW_MS = 15_000;
 
 export function readCached<T>(key: string): T | null {
   try {
-    return JSON.parse(localStorage.getItem(PREFIX + key) ?? "null") as T | null;
+    return JSON.parse(offlineStore.getItem(PREFIX + key) ?? "null") as T | null;
   } catch {
     return null;
   }
@@ -17,7 +19,7 @@ export function readCached<T>(key: string): T | null {
 
 function writeCached(key: string, value: unknown) {
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    offlineStore.setItem(PREFIX + key, JSON.stringify(value));
   } catch {
     // tryb prywatny albo brak miejsca - działa, tylko bez zapamiętania
   }

@@ -8,6 +8,7 @@ import { useRemembered } from "../lib/remember";
 import { fold } from "../lib/stepIngredients";
 import { useToast } from "../lib/toast";
 import { readCached, SLOW_MS } from "../lib/cachedLoad";
+import { offlineStore } from "../lib/offlineStore";
 import { loadPromotions, rememberPromotions, storedPromotions } from "../lib/usePromotions";
 import Loading from "../components/Loading";
 
@@ -129,7 +130,7 @@ export default function PromotionsPage({ aiEnabled }: { aiEnabled: boolean }) {
   const setStatus = (fresh: PromoStatus) => {
     setStatusState(fresh);
     try {
-      localStorage.setItem("screen-cache:promo-status", JSON.stringify(fresh));
+      offlineStore.setItem("screen-cache:promo-status", JSON.stringify(fresh));
     } catch {
       // tryb prywatny - bez zapamiętania
     }
