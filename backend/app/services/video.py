@@ -23,6 +23,8 @@ def is_video_url(url: str) -> bool:
 
 
 def _extract_info(url: str) -> dict:
+    # yt-dlp ma własnego klienta HTTP, bez kontroli z fetcher.py - adres sprawdzamy sami
+    fetcher.ensure_internet_host(urlparse(url).hostname or "")
     options = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
                "socket_timeout": 20}
     # Najnowszy yt-dlp, jaki mamy - aplikacja pobiera go co tydzień (patrz ytdlp_update.py)

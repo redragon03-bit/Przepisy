@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.31.2
+
+- Ustawienia → Informacje: przy kalendarzu planu „zmień adres” - stary adres przestaje działać (gdy wyciekł), nowy trzeba wkleić w Home Assistant. Obecny adres po aktualizacji działa dalej.
+- Domownik może sprawdzić gazetki ręcznie najwyżej raz na godzinę (oszczędza darmowe limity AI); konta domowników szybciej wczytują listy ze zdjęciami.
+- Bezpieczeństwo: link do filmu prowadzący do sieci domowej jest odrzucany, odpowiedzi mają nagłówki utwardzające, a przyczyna odrzuconego zdjęcia trafia do logu dodatku.
+
 ## 0.31.0
 
 - Ustawienia → Konto i domownicy → „Statystyki korzystania” (tylko właściciel): kto ile czasu korzysta, ile przepisów dodał i ugotował, z czego korzysta najczęściej.

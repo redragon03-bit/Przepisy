@@ -300,6 +300,7 @@ export const api = {
 
   listBackups: () => request<BackupFile[]>("GET", "/api/backups"),
   calendarLink: () => request<CalendarLink>("GET", "/api/calendar/link"),
+  resetCalendarLink: () => request<CalendarLink>("POST", "/api/calendar/link/reset"),
   restoreBackup: (file: File) => {
     const form = new FormData();
     form.append("file", file);

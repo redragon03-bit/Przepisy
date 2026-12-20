@@ -24,6 +24,7 @@ def client():
     from app.services import image_search
 
     auth._failures.clear()
+    auth.forget_members()
     # Pamięć „Popraw rozmazane zdjęcia” nie może przechodzić z testu do testu
     image_search.checked_images.clear()
     image_search.kept_images.clear()
