@@ -3,6 +3,7 @@
 // (python -m app.export_types) - tutaj nadajemy im krótsze nazwy używane w aplikacji.
 import type * as Api from "./api-types";
 import { isProxyError, reportServerProblem } from "./lib/serverStatus";
+import { offlineStore } from "./lib/offlineStore";
 import { claimPersonal, forgetPersonal, personId } from "./lib/personalData";
 import { screenKey } from "./lib/screen";
 
@@ -78,7 +79,7 @@ export function savedAuth(): AuthStatus | null {
 // po wylogowaniu je usuwamy, żeby kolejna osoba na tym telefonie nie zobaczyła cudzych
 function forgetPersonalData() {
   try {
-    forgetPersonal(localStorage, sessionStorage);
+    forgetPersonal(localStorage, sessionStorage, offlineStore);
   } catch {
     // tryb prywatny - nic nie zapisaliśmy
   }
@@ -89,7 +90,7 @@ function forgetPersonalData() {
 export function claimPersonalData(status: AuthStatus): boolean {
   if (!status.authenticated) return false;
   try {
-    return claimPersonal(localStorage, sessionStorage, personId(status));
+    return claimPersonal(localStorage, sessionStorage, personId(status), offlineStore);
   } catch {
     return false;
   }

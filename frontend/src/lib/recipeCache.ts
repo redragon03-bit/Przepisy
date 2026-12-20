@@ -1,15 +1,17 @@
 import { api, isoDay, Recipe, RecipeSummary } from "../api";
+import { offlineStore } from "./offlineStore";
 
 // Przepisy zapisane w pamięci telefonu: ekran przepisu pokazuje je od razu (świeże dane
 // z serwera podmienia w tle), a bez internetu albo przy wyłączonym serwerze dalej da się
 // z nich gotować. Trzymamy ostatnio otwarte i zaplanowane na najbliższy tydzień.
+// Leżą w IndexedDB (offlineStore), nie w localStorage - tam brakowało miejsca.
 const LIMIT = 60;
 const RECIPES_KEY = "offline-recipes";
 const LIST_KEY = "offline-recipe-list";
 
 function load<T>(key: string, fallback: T): T {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+    return JSON.parse(offlineStore.getItem(key) ?? "null") ?? fallback;
   } catch {
     return fallback;
   }
@@ -17,21 +19,24 @@ function load<T>(key: string, fallback: T): T {
 
 function store(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    offlineStore.setItem(key, JSON.stringify(value));
   } catch {
     // tryb prywatny albo brak miejsca - działa, tylko bez pracy offline
   }
 }
 
-// Najnowsze na końcu (Map zachowuje kolejność dodania)
-const cache = new Map<number, Recipe>(load<Recipe[]>(RECIPES_KEY, []).map((r) => [r.id, r]));
-const save = () => store(RECIPES_KEY, [...cache.values()]);
+// Najnowsze na końcu (Map zachowuje kolejność dodania). Wczytane przy pierwszym użyciu,
+// czyli już po otwarciu bazy w main.tsx.
+let loaded: Map<number, Recipe> | null = null;
+const recipes = () => (loaded ??= new Map(load<Recipe[]>(RECIPES_KEY, []).map((r) => [r.id, r])));
+const save = () => store(RECIPES_KEY, [...recipes().values()]);
 
 export function cachedRecipe(id: number): Recipe | undefined {
-  return cache.get(id);
+  return recipes().get(id);
 }
 
 export function cacheRecipe(recipe: Recipe) {
+  const cache = recipes();
   cache.delete(recipe.id);
   cache.set(recipe.id, recipe);
   while (cache.size > LIMIT) cache.delete(cache.keys().next().value!);
@@ -39,7 +44,7 @@ export function cacheRecipe(recipe: Recipe) {
 }
 
 export function forgetRecipe(id: number) {
-  cache.delete(id);
+  recipes().delete(id);
   save();
 }
 

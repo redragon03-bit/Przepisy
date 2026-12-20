@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, Promotion } from "../api";
 import { readCached } from "./cachedLoad";
+import { offlineStore } from "./offlineStore";
 
 const FRESH_MS = 5 * 60_000;
 const STORAGE_KEY = "promotions";
@@ -14,7 +15,7 @@ export function storedPromotions(): Promotion[] | null {
 
 export function rememberPromotions(promos: Promotion[]) {
   try {
-    localStorage.setItem(`screen-cache:${STORAGE_KEY}`, JSON.stringify(promos));
+    offlineStore.setItem(`screen-cache:${STORAGE_KEY}`, JSON.stringify(promos));
   } catch {
     // tryb prywatny - bez zapamiętania
   }

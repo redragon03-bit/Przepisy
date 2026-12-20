@@ -6,6 +6,7 @@ import App from "./App";
 import { ToastProvider } from "./lib/toast";
 import { TimersProvider } from "./lib/useTimers";
 import { applyTheme, loadTheme } from "./lib/theme";
+import { openOfflineStore } from "./lib/offlineStore";
 import { applyScales, loadScales } from "./lib/uiScale";
 import "./styles.css";
 
@@ -31,6 +32,10 @@ registerSW({
     setInterval(check, 60 * 60 * 1000);
   },
 });
+
+// Przepisy offline i zapamiętane ekrany (IndexedDB) wczytujemy przed pierwszym rysowaniem,
+// żeby ekrany od razu je widziały. Trwa to ułamek sekundy; ekran ładowania z index.html zostaje.
+await openOfflineStore();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

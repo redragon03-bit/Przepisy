@@ -44,8 +44,14 @@ def product_words(text: str) -> list[str]:
 
 
 def same_word(a: str, b: str) -> bool:
-    """Ten sam wyraz w innej formie ('karkówka'/'karkówki', 'czosnek'/'czosnku'), ale nie zdrobnienie
-    ani przymiotnik ('oliwa'/'oliwki', 'pomidor'/'pomidorowy'). Tak samo w aplikacji (similar.ts)."""
+    """Ten sam wyraz w innej formie ('karkówka'/'karkówki', 'czosnek'/'czosnku', 'ser'/'sera'), ale nie
+    zdrobnienie ani przymiotnik ('oliwa'/'oliwki', 'pomidor'/'pomidorowy'). Tak samo w aplikacji (similar.ts)."""
+    if a == b or _short_form(a, b):
+        return True
+    return _forms_match(a, b) or _forms_match(_fleeting(a), _fleeting(b))
+
+
+def _forms_match(a: str, b: str) -> bool:
     if a == b:
         return True
     if not similar_word(a, b):
@@ -58,6 +64,23 @@ def same_word(a: str, b: str) -> bool:
         if _OTHER_PRODUCT.match(rest) and "k" not in other:
             return False
     return True
+
+
+def _fleeting(word: str) -> str:
+    """Ruchome 'e': 'czosnek' -> 'czosnk' (jak w 'czosnku'), 'jajek' -> 'jajk' (jak w 'jajka')."""
+    return re.sub(r"([^aeiouy])e([kc])$", r"\1\2", word)
+
+
+# Po zdjęciu ogonków "mak" i "mąka" wyglądają tak samo - dla nich krótka odmiana się nie liczy
+_AMBIGUOUS = {"mak"}
+
+
+def _short_form(a: str, b: str) -> bool:
+    """Krótkie wyrazy różniące się samą końcówką: 'ser'/'sera', 'mąka'/'mąki', 'sól'/'soli', 'feta'/'fety'."""
+    base_a, base_b = re.sub(r"[aeiouy]$", "", a), re.sub(r"[aeiouy]$", "", b)
+    if base_a != base_b or len(base_a) < 3:
+        return False
+    return (base_a != a and base_b != b) or base_a not in _AMBIGUOUS
 
 
 def same_product(a: str, b: str) -> bool:
@@ -89,6 +112,10 @@ def covers(have: str, needed: str) -> bool:
     """
     if needed == have:
         return True
+    # "śmietana 18%" nie wystarczy na "śmietanę 30%" (bez procentów po którejś stronie - wystarczy)
+    percent_have, percent_needed = _percents(have), _percents(needed)
+    if percent_have and percent_needed and not percent_have & percent_needed:
+        return False
     general, specific = product_words(have), product_words(needed)
     if _contains(general, specific):
         return True
@@ -98,6 +125,10 @@ def covers(have: str, needed: str) -> bool:
            if w and w not in _UNITS and not w[0].isdigit()]
     return (len(specific) > 1 and specific[0] in _KINDS and len(raw) > 1 and raw[1] not in _FILLER
             and _contains(general, specific[1:]))
+
+
+def _percents(text: str) -> set[float]:
+    return {float(m.replace(",", ".")) for m in re.findall(r"(\d+(?:[.,]\d+)?)\s*%", text)}
 
 
 def _contains(general: list[str], specific: list[str]) -> bool:
@@ -122,7 +153,7 @@ def _part_in_stock(haves: list[str], exact: set[str], part: str) -> bool:
 
 
 def in_stock(haves: list[str], needed: str, staples: list[str] = ()) -> bool:
-    """Czy w domu jest wszystko na składnik: 'sól i pieprz' wymaga obu.
+    """Czy w domu jest wszystko na składnik: 'sól i pieprz' (albo 'sól, pieprz') wymaga obu.
 
     `staples` ("Zawsze w domu") liczą się tylko dokładnie: 'cukier' nie pokrywa 'cukru pudru'.
     Tak samo w aplikacji (similar.ts: inStock).
@@ -130,7 +161,7 @@ def in_stock(haves: list[str], needed: str, staples: list[str] = ()) -> bool:
     exact = {fold(s) for s in staples}
     if fold(needed) in exact:
         return True
-    parts = [p for p in re.split(r"\s+(?:i|oraz)\s+", re.sub(r"\(.*?\)", " ", needed)) if p.strip()]
+    parts = [p for p in re.split(r"\s*,\s*|\s+(?:i|oraz)\s+", re.sub(r"\(.*?\)", " ", needed)) if p.strip()]
     if len(parts) > 1:
         return all(_part_in_stock(haves, exact, part) for part in parts)
     return _part_in_stock(haves, exact, needed)

@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.32.0
+
+- Przepisy offline i zapamiętane ekrany (promocje, plan, Co ugotuję?) leżą teraz w większej pamięci telefonu (IndexedDB). Wcześniej przy wielu przepisach mogło zabraknąć miejsca i przestawała się zapisywać także lista zakupów offline i minutniki. Zapisane przepisy przenoszą się same.
+- „W domu” lepiej rozpoznaje odmianę: czosnek/czosnku, jajka/jajek, ser/sera, mąka/mąki, ogórek/ogórki, feta/fety nie pokazują już fałszywego „brak”.
+- „sól, pieprz” wymaga obu, tak jak „sól i pieprz”, a śmietana 18% nie zastępuje śmietany 30%.
+
 ## 0.31.2
 
 - Wygląd: nowe domyślne wielkości (tytuły 90%, tekst 85%, reszta 95%) - takie, jakie ustawiłeś u siebie. Suwaki w Ustawieniach → Wygląd zostają, przycisk to teraz „Przywróć domyślne”.

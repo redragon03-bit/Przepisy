@@ -49,6 +49,12 @@ const OTHER_PRODUCT = /^(e?k|ank|ecz|ow[aeyo]|owej|owego|owych|sk|ck)/;
 // ani przymiotnik. To samo robi serwer (same_word() w services/matching.py).
 function sameForm(a: string, b: string): boolean {
   if (a === b) return true;
+  if (shortForm(a, b)) return true;
+  return formsMatch(a, b) || formsMatch(fleeting(a), fleeting(b));
+}
+
+function formsMatch(a: string, b: string): boolean {
+  if (a === b) return true;
   if (!sameWord(a, b)) return false;
   let common = 0;
   while (common < Math.min(a.length, b.length) && a[common] === b[common]) common++;
@@ -58,6 +64,23 @@ function sameForm(a: string, b: string): boolean {
     (OTHER_PRODUCT.test(restA) && !restB.includes("k")) ||
     (OTHER_PRODUCT.test(restB) && !restA.includes("k"))
   );
+}
+
+// Ruchome "e": "czosnek" -> "czosnk" (jak w "czosnku"), "jajek" -> "jajk" (jak w "jajka"),
+// "ogórek" -> "ogork" (jak w "ogórki")
+function fleeting(word: string): string {
+  return word.replace(/([^aeiouy])e([kc])$/, "$1$2");
+}
+
+// Po zdjęciu ogonków "mak" i "mąka" wyglądają tak samo - dla nich krótka odmiana się nie liczy
+const AMBIGUOUS = new Set(["mak"]);
+
+// Krótkie wyrazy różniące się samą końcówką: "ser"/"sera", "mąka"/"mąki", "sól"/"soli", "feta"/"fety"
+function shortForm(a: string, b: string): boolean {
+  const baseA = a.replace(/[aeiouy]$/, "");
+  const baseB = b.replace(/[aeiouy]$/, "");
+  if (baseA !== baseB || baseA.length < 3) return false;
+  return (baseA !== a && baseB !== b) || !AMBIGUOUS.has(baseA);
 }
 
 // Rodzaj produktu przed marką albo odmianą: "serek almette", "ser feta", "jogurt skyr", "ryż basmati"
@@ -70,6 +93,10 @@ const KINDS = new Set(
 // "ser" na "ser żółty". Ale "ser" nie na "serek", "oliwa" nie na "oliwki", "papryka słodka"
 // nie na "paprykę". To samo robi serwer (covers() w services/matching.py).
 export function covers(have: string, needed: string): boolean {
+  // "śmietana 18%" nie wystarczy na "śmietanę 30%" (bez procentów po którejś stronie - wystarczy)
+  const percentHave = percents(have);
+  const percentNeeded = percents(needed);
+  if (percentHave.length && percentNeeded.length && !percentHave.some((p) => percentNeeded.includes(p))) return false;
   const general = productWords(have);
   const specific = productWords(needed);
   if (containsAll(general, specific)) return true;
@@ -86,6 +113,10 @@ export function covers(have: string, needed: string): boolean {
     !FILLER.has(raw[1]) &&
     containsAll(general, specific.slice(1))
   );
+}
+
+function percents(text: string): string[] {
+  return [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => String(Number(m[1].replace(",", "."))));
 }
 
 function containsAll(general: string[], specific: string[]): boolean {
@@ -107,14 +138,14 @@ function partInStock(haves: string[], exact: Set<string>, part: string): boolean
     .some((option) => option && (exact.has(fold(option)) || haves.some((have) => covers(have, option))));
 }
 
-// Czy w domu jest wszystko na składnik: "sól i pieprz" wymaga obu. `staples` ("Zawsze w domu")
+// Czy w domu jest wszystko na składnik: "sól i pieprz" (albo "sól, pieprz") wymaga obu. `staples` ("Zawsze w domu")
 // liczą się tylko dokładnie: "cukier" nie pokrywa "cukru pudru". To samo robi serwer (in_stock()).
 export function inStock(haves: string[], needed: string, staples: string[] = []): boolean {
   const exact = new Set(staples.map(fold));
   if (exact.has(fold(needed))) return true;
   const parts = needed
     .replace(/\(.*?\)/g, " ")
-    .split(/\s+(?:i|oraz)\s+/i)
+    .split(/\s*,\s*|\s+(?:i|oraz)\s+/i)
     .filter((part) => part.trim());
   if (parts.length > 1) return parts.every((part) => partInStock(haves, exact, part));
   return partInStock(haves, exact, needed);
