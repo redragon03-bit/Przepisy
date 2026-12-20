@@ -3,7 +3,7 @@
 // (python -m app.export_types) - tutaj nadajemy im krótsze nazwy używane w aplikacji.
 import type * as Api from "./api-types";
 import { isProxyError, reportServerProblem } from "./lib/serverStatus";
-import { offlineStore } from "./lib/offlineStore";
+import { forgetOfflineData } from "./lib/offlineStore";
 import { claimPersonal, forgetPersonal, personId } from "./lib/personalData";
 import { screenKey } from "./lib/screen";
 
@@ -77,23 +77,29 @@ export function savedAuth(): AuthStatus | null {
 
 // Lista zakupów i przepisy zapamiętane offline należą do zalogowanej osoby -
 // po wylogowaniu je usuwamy, żeby kolejna osoba na tym telefonie nie zobaczyła cudzych
-function forgetPersonalData() {
+// Kończy się po usunięciu danych z IndexedDB - dopiero potem wolno przeładować stronę.
+function forgetPersonalData(): Promise<void> {
   try {
-    forgetPersonal(localStorage, sessionStorage, offlineStore);
+    forgetPersonal(localStorage, sessionStorage);
   } catch {
     // tryb prywatny - nic nie zapisaliśmy
   }
+  return forgetOfflineData();
 }
 
 // Po zalogowaniu: dane innej osoby w telefonie (np. po wygaśnięciu jej sesji) usuwamy.
 // true = usunięte, trzeba przeładować aplikację, żeby zniknęły też z pamięci ekranów.
-export function claimPersonalData(status: AuthStatus): boolean {
+export async function claimPersonalData(status: AuthStatus): Promise<boolean> {
   if (!status.authenticated) return false;
+  let changed = false;
   try {
-    return claimPersonal(localStorage, sessionStorage, personId(status), offlineStore);
+    changed = claimPersonal(localStorage, sessionStorage, personId(status));
   } catch {
     return false;
   }
+  // Przepisy offline i zapamiętane ekrany w IndexedDB też należą do poprzedniej osoby
+  if (changed) await forgetOfflineData();
+  return changed;
 }
 
 // Wywoływane, gdy serwer odpowie 401 (sesja wygasła) - App.tsx pokazuje wtedy logowanie
@@ -170,10 +176,9 @@ export const api = {
   // Po wylogowaniu przeładowanie: minutniki, czat i zapamiętane ekrany w pamięci aplikacji
   // nie mogą przejść na kolejną osobę
   logout: () =>
-    request<void>("POST", "/api/auth/logout").then(() => {
-      forgetPersonalData();
-      window.location.reload();
-    }),
+    request<void>("POST", "/api/auth/logout")
+      .then(() => forgetPersonalData())
+      .then(() => window.location.reload()),
   // Konta domowników (Ustawienia → Konta, tylko właściciel)
   listAccounts: () => request<Account[]>("GET", "/api/auth/accounts"),
   // Statystyki korzystania (tylko właściciel); days 0 = całość

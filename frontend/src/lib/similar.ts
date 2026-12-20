@@ -72,15 +72,16 @@ function fleeting(word: string): string {
   return word.replace(/([^aeiouy])e([kc])$/, "$1$2");
 }
 
-// Po zdjęciu ogonków "mak" i "mąka" wyglądają tak samo - dla nich krótka odmiana się nie liczy
-const AMBIGUOUS = new Set(["mak"]);
+// Po zdjęciu ogonków "mak" i "mąka" mają tę samą podstawę - łączymy tylko formy jednego wyrazu
+const AMBIGUOUS: Record<string, string[][]> = { mak: [["maka", "maki", "make"], ["mak", "maku"]] };
 
 // Krótkie wyrazy różniące się samą końcówką: "ser"/"sera", "mąka"/"mąki", "sól"/"soli", "feta"/"fety"
 function shortForm(a: string, b: string): boolean {
   const baseA = a.replace(/[aeiouy]$/, "");
   const baseB = b.replace(/[aeiouy]$/, "");
   if (baseA !== baseB || baseA.length < 3) return false;
-  return (baseA !== a && baseB !== b) || !AMBIGUOUS.has(baseA);
+  const groups = AMBIGUOUS[baseA];
+  return groups ? groups.some((forms) => forms.includes(a) && forms.includes(b)) : true;
 }
 
 // Rodzaj produktu przed marką albo odmianą: "serek almette", "ser feta", "jogurt skyr", "ryż basmati"
@@ -115,8 +116,11 @@ export function covers(have: string, needed: string): boolean {
   );
 }
 
+// "30%" -> ["30"], "3,2%" -> ["3.2"], "12-18%" -> ["12", "18"]
 function percents(text: string): string[] {
-  return [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => String(Number(m[1].replace(",", "."))));
+  return [...text.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*%/g)].flatMap((m) =>
+    [m[1], m[2]].filter(Boolean).map((n) => String(Number(n.replace(",", ".")))),
+  );
 }
 
 function containsAll(general: string[], specific: string[]): boolean {
@@ -138,6 +142,16 @@ function partInStock(haves: string[], exact: Set<string>, part: string): boolean
     .some((option) => option && (exact.has(fold(option)) || haves.some((have) => covers(have, option))));
 }
 
+// Dopisek po przecinku, a nie osobny produkt: "cebula, posiekana", "papryka czerwona, żółta",
+// "czosnek, przeciśnięty" - same przymiotniki i imiesłowy
+const DESCRIPTION = /(?:[oa]n|[eiy]t|lt|rt|ow|ial)[aeyi]$/;
+// Rzeczowniki z taką samą końcówką
+const NOT_DESCRIPTION = new Set(["smietana", "mieta", "tarta"]);
+function isDescription(part: string): boolean {
+  const words = productWords(part);
+  return words.length > 0 && words.every((w) => DESCRIPTION.test(w) && !NOT_DESCRIPTION.has(w));
+}
+
 // Czy w domu jest wszystko na składnik: "sól i pieprz" (albo "sól, pieprz") wymaga obu. `staples` ("Zawsze w domu")
 // liczą się tylko dokładnie: "cukier" nie pokrywa "cukru pudru". To samo robi serwer (in_stock()).
 export function inStock(haves: string[], needed: string, staples: string[] = []): boolean {
@@ -145,10 +159,11 @@ export function inStock(haves: string[], needed: string, staples: string[] = [])
   if (exact.has(fold(needed))) return true;
   const parts = needed
     .replace(/\(.*?\)/g, " ")
-    .split(/\s*,\s*|\s+(?:i|oraz)\s+/i)
-    .filter((part) => part.trim());
+    // Przecinek dziesiętny ("mleko 3,2%") niczego nie dzieli
+    .split(/\s*,(?!\d)\s*|\s+(?:i|oraz)\s+/i)
+    .filter((part, i) => part.trim() && !(i > 0 && isDescription(part)));
   if (parts.length > 1) return parts.every((part) => partInStock(haves, exact, part));
-  return partInStock(haves, exact, needed);
+  return partInStock(haves, exact, parts.length === 1 ? parts[0] : needed);
 }
 
 // Miary kuchenne i opakowania - przy sortowaniu liczy się produkt, nie "łyżka" czy "puszka"

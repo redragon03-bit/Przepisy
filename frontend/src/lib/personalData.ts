@@ -52,8 +52,7 @@ export function forgetPersonal(...storages: Storage[]) {
 // (np. sesja wygasła i zalogował się domownik), usuwa je i zwraca true.
 // Po wygaśnięciu sesji tej samej osoby nic nie ginie - też niewysłane zmiany listy zakupów.
 // Pierwszy raz po aktualizacji właściciela danych bierzemy z zapamiętanego stanu logowania.
-// `extra` - inne miejsca z danymi osoby (IndexedDB z przepisami offline, lib/offlineStore.ts)
-export function claimPersonal(local: Storage, session: Storage, who: string, ...extra: Storage[]): boolean {
+export function claimPersonal(local: Storage, session: Storage, who: string): boolean {
   let previous = local.getItem(OWNER_KEY);
   if (previous === null) {
     try {
@@ -65,7 +64,7 @@ export function claimPersonal(local: Storage, session: Storage, who: string, ...
     }
   }
   const changed = previous !== null && previous !== who;
-  if (changed) forgetPersonal(local, session, ...extra);
+  if (changed) forgetPersonal(local, session);
   local.setItem(OWNER_KEY, who);
   return changed;
 }

@@ -78,9 +78,9 @@ export default function App() {
     if (authenticated) api.saveAppearance(loadScales(), deviceLabel()).catch(() => undefined);
   }, [authenticated]);
   const refreshAuth = () =>
-    api.authStatus().then((status) => {
+    api.authStatus().then(async (status) => {
       // Zalogował się ktoś inny niż właściciel danych w telefonie - czysta aplikacja
-      if (claimPersonalData(status)) {
+      if (await claimPersonalData(status)) {
         window.location.reload();
         return;
       }

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.matching import in_stock
+from app.services.matching import in_stock, same_product
 from app.services.promotions import details_fit, matches, name_fits
 from app.services.shopping import scale_text
 
@@ -39,3 +39,8 @@ def test_nazwa_z_gazetki(case):
 @pytest.mark.parametrize("case", CASES["dokladniejszy_skladnik"], ids=lambda c: f"{c['produkt']}~{c['skladnik']}")
 def test_dokladniejszy_skladnik(case):
     assert details_fit(case["produkt"], case["promocja"], case["skladnik"]) is case["pasuje"]
+
+
+@pytest.mark.parametrize("case", CASES["ten_sam_produkt_serwer"], ids=lambda c: f"{c['a']}={c['b']}")
+def test_ten_sam_produkt(case):
+    assert same_product(case["a"], case["b"]) is case["ten_sam"]

@@ -1,72 +1,528 @@
 {
-  "_opis": "Te same przypadki sprawdzają serwer (backend/tests/test_wspolne_przypadki.py) i aplikację (frontend/src/lib/wspolne.test.ts). Poprawkę dopasowania albo przeliczania dopisz tutaj, a oba testy pokażą, czy obie strony liczą tak samo.",
-  "w_domu": [
-    {"w_domu": ["karkówka"], "skladnik": "karkówki wieprzowej", "jest": true},
-    {"w_domu": ["ser"], "skladnik": "ser żółty", "jest": true},
-    {"w_domu": ["ser"], "skladnik": "serek", "jest": false},
-    {"w_domu": ["oliwa"], "skladnik": "oliwki", "jest": false},
-    {"w_domu": ["olej"], "skladnik": "olejek waniliowy", "jest": false},
-    {"w_domu": ["cukier"], "skladnik": "cukierki", "jest": false},
-    {"w_domu": ["pomidor"], "skladnik": "sos pomidorowy", "jest": false},
-    {"w_domu": ["papryka słodka"], "skladnik": "papryka", "jest": false},
-    {"w_domu": ["almette"], "skladnik": "serek almette lub bieluch (lub pół na pół)", "jest": true},
-    {"w_domu": ["spaghetti"], "skladnik": "makaron do rosołu", "jest": false},
-    {"w_domu": ["sól", "pieprz"], "skladnik": "sól i pieprz", "jest": true},
-    {"w_domu": ["sól"], "skladnik": "sól i pieprz", "jest": false},
-    {"w_domu": [], "zawsze": ["sól", "pieprz"], "skladnik": "sól i pieprz", "jest": true},
-    {"w_domu": [], "zawsze": ["cukier"], "skladnik": "cukier puder", "jest": false},
-    {"w_domu": ["margaryna"], "skladnik": "masło lub margaryna", "jest": true},
-    {"w_domu": ["chleb"], "skladnik": "chleb (np. bagietka, ciabatta)", "jest": true},
-
-    {"w_domu": ["czosnek"], "skladnik": "czosnku", "jest": true},
-    {"w_domu": ["jajka"], "skladnik": "jajek", "jest": true},
-    {"w_domu": ["jajko"], "skladnik": "jajek", "jest": true},
-    {"w_domu": ["ogórek"], "skladnik": "ogórki kiszone", "jest": true},
-    {"w_domu": ["boczek"], "skladnik": "boczku wędzonego", "jest": true},
-    {"w_domu": ["ser"], "skladnik": "sera żółtego", "jest": true},
-    {"w_domu": ["mąka"], "skladnik": "mąki pszennej", "jest": true},
-    {"w_domu": ["feta"], "skladnik": "fety", "jest": true},
-    {"w_domu": ["kawa"], "skladnik": "kawy", "jest": true},
-    {"w_domu": ["mak"], "skladnik": "mąka", "jest": false},
-    {"w_domu": ["mąka"], "skladnik": "mak", "jest": false},
-    {"w_domu": ["ser"], "skladnik": "serka", "jest": false},
-    {"w_domu": ["cebula"], "skladnik": "cebulek", "jest": false},
-
-    {"w_domu": ["sól"], "skladnik": "sól, pieprz", "jest": false},
-    {"w_domu": ["sól", "pieprz"], "skladnik": "sól, pieprz", "jest": true},
-    {"w_domu": ["sól", "pieprz"], "skladnik": "sól, pieprz i oregano", "jest": false},
-
-    {"w_domu": ["śmietana 18%"], "skladnik": "śmietana 30%", "jest": false},
-    {"w_domu": ["śmietana 30%"], "skladnik": "śmietana 30%", "jest": true},
-    {"w_domu": ["mleko 3,2%"], "skladnik": "mleko 3.2%", "jest": true},
-    {"w_domu": ["śmietana 18%"], "skladnik": "śmietana", "jest": true},
-    {"w_domu": ["śmietana"], "skladnik": "śmietana 30%", "jest": true}
-  ],
-  "porcje": [
-    {"tekst": "200 g mąki", "ilosc": 200, "razy": 1.5, "wynik": "300 g mąki"},
-    {"tekst": "1/2 szklanki mleka", "ilosc": null, "razy": 2, "wynik": "1 szklanki mleka"},
-    {"tekst": "1 1/2 szklanki mąki", "ilosc": 1.5, "razy": 2, "wynik": "3 szklanki mąki"},
-    {"tekst": "1/2 szklanki mleka", "ilosc": 0.5, "razy": 3, "wynik": "1 ½ szklanki mleka"},
-    {"tekst": "2-3 ząbki czosnku", "ilosc": 2, "razy": 2, "wynik": "4-6 ząbki czosnku"},
-    {"tekst": "0,5 kg ziemniaków", "ilosc": 0.5, "razy": 3, "wynik": "1,5 kg ziemniaków"},
-    {"tekst": "sól do smaku", "ilosc": null, "razy": 2, "wynik": "sól do smaku"},
-    {"tekst": "jajka rozmiar L, 2 sztuki", "ilosc": 3, "razy": 2, "wynik": "jajka rozmiar L, 2 sztuki (×2)"},
-    {"tekst": "200 g mąki", "ilosc": 200, "razy": 1, "wynik": "200 g mąki"}
-  ],
-  "promocje": [
-    {"promocja": "ser", "skladnik": "ser żółty", "pasuje": true},
-    {"promocja": "mąka pszenna", "skladnik": "mąka", "pasuje": true},
-    {"promocja": "ser", "skladnik": "serek", "pasuje": false},
-    {"promocja": "", "skladnik": "ser", "pasuje": false}
-  ],
-  "nazwa_z_gazetki": [
-    {"produkt": "Schab bez kości", "skladnik": "sól", "pasuje": false},
-    {"produkt": "Jajka z wolnego wybiegu", "skladnik": "jajko", "pasuje": true},
-    {"produkt": "", "skladnik": "sól", "pasuje": true}
-  ],
-  "dokladniejszy_skladnik": [
-    {"produkt": "Sok z cytryn 100%", "promocja": "sok", "skladnik": "sok z cytryny", "pasuje": true},
-    {"produkt": "Sok pomarańczowy", "promocja": "sok", "skladnik": "sok z cytryny", "pasuje": false},
-    {"produkt": "Sok NFC imbir z cytryną", "promocja": "sok", "skladnik": "sok z cytryny", "pasuje": false}
-  ]
+ "_opis": "Te same przypadki sprawdzają serwer (backend/tests/test_wspolne_przypadki.py) i aplikację (frontend/src/lib/wspolne.test.ts). Poprawkę dopasowania albo przeliczania dopisz tutaj, a oba testy pokażą, czy obie strony liczą tak samo. Sekcja ten_sam_produkt_serwer dotyczy tylko serwera (łączenie pozycji listy zakupów bez pytania).",
+ "w_domu": [
+  {
+   "w_domu": [
+    "karkówka"
+   ],
+   "skladnik": "karkówki wieprzowej",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "ser"
+   ],
+   "skladnik": "ser żółty",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "ser"
+   ],
+   "skladnik": "serek",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "oliwa"
+   ],
+   "skladnik": "oliwki",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "olej"
+   ],
+   "skladnik": "olejek waniliowy",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "cukier"
+   ],
+   "skladnik": "cukierki",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "pomidor"
+   ],
+   "skladnik": "sos pomidorowy",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "papryka słodka"
+   ],
+   "skladnik": "papryka",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "almette"
+   ],
+   "skladnik": "serek almette lub bieluch (lub pół na pół)",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "spaghetti"
+   ],
+   "skladnik": "makaron do rosołu",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "sól",
+    "pieprz"
+   ],
+   "skladnik": "sól i pieprz",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "sól"
+   ],
+   "skladnik": "sól i pieprz",
+   "jest": false
+  },
+  {
+   "w_domu": [],
+   "zawsze": [
+    "sól",
+    "pieprz"
+   ],
+   "skladnik": "sól i pieprz",
+   "jest": true
+  },
+  {
+   "w_domu": [],
+   "zawsze": [
+    "cukier"
+   ],
+   "skladnik": "cukier puder",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "margaryna"
+   ],
+   "skladnik": "masło lub margaryna",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "chleb"
+   ],
+   "skladnik": "chleb (np. bagietka, ciabatta)",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "czosnek"
+   ],
+   "skladnik": "czosnku",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "jajka"
+   ],
+   "skladnik": "jajek",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "jajko"
+   ],
+   "skladnik": "jajek",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "ogórek"
+   ],
+   "skladnik": "ogórki kiszone",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "boczek"
+   ],
+   "skladnik": "boczku wędzonego",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "ser"
+   ],
+   "skladnik": "sera żółtego",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "mąka"
+   ],
+   "skladnik": "mąki pszennej",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "feta"
+   ],
+   "skladnik": "fety",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "kawa"
+   ],
+   "skladnik": "kawy",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "mak"
+   ],
+   "skladnik": "mąka",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "mąka"
+   ],
+   "skladnik": "mak",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "ser"
+   ],
+   "skladnik": "serka",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "cebula"
+   ],
+   "skladnik": "cebulek",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "sól"
+   ],
+   "skladnik": "sól, pieprz",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "sól",
+    "pieprz"
+   ],
+   "skladnik": "sól, pieprz",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "sól",
+    "pieprz"
+   ],
+   "skladnik": "sól, pieprz i oregano",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "śmietana 18%"
+   ],
+   "skladnik": "śmietana 30%",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "śmietana 30%"
+   ],
+   "skladnik": "śmietana 30%",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "mleko 3,2%"
+   ],
+   "skladnik": "mleko 3.2%",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "śmietana 18%"
+   ],
+   "skladnik": "śmietana",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "śmietana"
+   ],
+   "skladnik": "śmietana 30%",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "mleko 3,2%"
+   ],
+   "skladnik": "mleko 3,2%",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "mleko"
+   ],
+   "skladnik": "mleko 3,2%",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "mleko 2%"
+   ],
+   "skladnik": "mleko 3,2%",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "śmietana 12%"
+   ],
+   "skladnik": "śmietana 12-18%",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "cebula"
+   ],
+   "skladnik": "cebula, posiekana",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "czosnek"
+   ],
+   "skladnik": "czosnek, przeciśnięty",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "papryka czerwona"
+   ],
+   "skladnik": "papryka czerwona, żółta",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "pomidory"
+   ],
+   "skladnik": "pomidory, obrane",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "marchew"
+   ],
+   "skladnik": "marchew, pietruszka",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "sól"
+   ],
+   "skladnik": "sól, śmietana",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "mąka"
+   ],
+   "skladnik": "maku",
+   "jest": false
+  },
+  {
+   "w_domu": [
+    "mak"
+   ],
+   "skladnik": "maku",
+   "jest": true
+  },
+  {
+   "w_domu": [
+    "mąka"
+   ],
+   "skladnik": "mąki",
+   "jest": true
+  }
+ ],
+ "porcje": [
+  {
+   "tekst": "200 g mąki",
+   "ilosc": 200,
+   "razy": 1.5,
+   "wynik": "300 g mąki"
+  },
+  {
+   "tekst": "1/2 szklanki mleka",
+   "ilosc": null,
+   "razy": 2,
+   "wynik": "1 szklanki mleka"
+  },
+  {
+   "tekst": "1 1/2 szklanki mąki",
+   "ilosc": 1.5,
+   "razy": 2,
+   "wynik": "3 szklanki mąki"
+  },
+  {
+   "tekst": "1/2 szklanki mleka",
+   "ilosc": 0.5,
+   "razy": 3,
+   "wynik": "1 ½ szklanki mleka"
+  },
+  {
+   "tekst": "2-3 ząbki czosnku",
+   "ilosc": 2,
+   "razy": 2,
+   "wynik": "4-6 ząbki czosnku"
+  },
+  {
+   "tekst": "0,5 kg ziemniaków",
+   "ilosc": 0.5,
+   "razy": 3,
+   "wynik": "1,5 kg ziemniaków"
+  },
+  {
+   "tekst": "sól do smaku",
+   "ilosc": null,
+   "razy": 2,
+   "wynik": "sól do smaku"
+  },
+  {
+   "tekst": "jajka rozmiar L, 2 sztuki",
+   "ilosc": 3,
+   "razy": 2,
+   "wynik": "jajka rozmiar L, 2 sztuki (×2)"
+  },
+  {
+   "tekst": "200 g mąki",
+   "ilosc": 200,
+   "razy": 1,
+   "wynik": "200 g mąki"
+  }
+ ],
+ "promocje": [
+  {
+   "promocja": "ser",
+   "skladnik": "ser żółty",
+   "pasuje": true
+  },
+  {
+   "promocja": "mąka pszenna",
+   "skladnik": "mąka",
+   "pasuje": true
+  },
+  {
+   "promocja": "ser",
+   "skladnik": "serek",
+   "pasuje": false
+  },
+  {
+   "promocja": "",
+   "skladnik": "ser",
+   "pasuje": false
+  }
+ ],
+ "nazwa_z_gazetki": [
+  {
+   "produkt": "Schab bez kości",
+   "skladnik": "sól",
+   "pasuje": false
+  },
+  {
+   "produkt": "Jajka z wolnego wybiegu",
+   "skladnik": "jajko",
+   "pasuje": true
+  },
+  {
+   "produkt": "",
+   "skladnik": "sól",
+   "pasuje": true
+  }
+ ],
+ "dokladniejszy_skladnik": [
+  {
+   "produkt": "Sok z cytryn 100%",
+   "promocja": "sok",
+   "skladnik": "sok z cytryny",
+   "pasuje": true
+  },
+  {
+   "produkt": "Sok pomarańczowy",
+   "promocja": "sok",
+   "skladnik": "sok z cytryny",
+   "pasuje": false
+  },
+  {
+   "produkt": "Sok NFC imbir z cytryną",
+   "promocja": "sok",
+   "skladnik": "sok z cytryny",
+   "pasuje": false
+  }
+ ],
+ "ten_sam_produkt_serwer": [
+  {
+   "a": "mąka",
+   "b": "maku",
+   "ten_sam": false
+  },
+  {
+   "a": "mąka",
+   "b": "mak",
+   "ten_sam": false
+  },
+  {
+   "a": "mąka",
+   "b": "mąki",
+   "ten_sam": true
+  },
+  {
+   "a": "ser",
+   "b": "serek",
+   "ten_sam": false
+  },
+  {
+   "a": "ser",
+   "b": "sera",
+   "ten_sam": true
+  },
+  {
+   "a": "cebula",
+   "b": "cebulek",
+   "ten_sam": false
+  },
+  {
+   "a": "oliwa",
+   "b": "oliwki",
+   "ten_sam": false
+  },
+  {
+   "a": "czosnek",
+   "b": "czosnku",
+   "ten_sam": true
+  },
+  {
+   "a": "jajka",
+   "b": "jajek",
+   "ten_sam": true
+  },
+  {
+   "a": "kawa",
+   "b": "kawy",
+   "ten_sam": true
+  }
+ ]
 }
