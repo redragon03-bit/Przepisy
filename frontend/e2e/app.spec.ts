@@ -845,7 +845,7 @@ test("ustawienia: krótka lista grup, wejście do podstrony i powrót", async ({
   // Na głównym ekranie tylko lista grup ze stanem - bez suwaków i przycisków sekcji
   const rows = page.locator(".settings-row");
   await expect(rows).toHaveText([/Konto i domownicy/, /Wygląd.*Motyw: Klasyczny/, /Zakupy i promocje.*Ceny z gazetek: wł\./, /Kopia zapasowa/, /Porządki/, /Informacje/]);
-  await expect(page.getByRole("button", { name: "Przywróć 100%" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Przywróć domyślne" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Wyloguj/ })).toBeVisible();
   for (const row of await rows.all()) {
     const box = (await row.boundingBox())!;
@@ -880,22 +880,22 @@ test("wygląd: skala grup co 5% w Ustawieniach, zapamiętana w telefonie", async
   const smaller = page.getByRole("button", { name: "Tytuły: mniejsze" });
   await smaller.click();
   await smaller.click();
-  await expect(page.getByLabel("Tytuły: wielkość")).toHaveText("90%");
-  await expect(page.getByText("Ustawione teraz:")).toContainText("Tytuły 90%");
-  // h1 ma 1.5rem = 24 px, po zmianie 90%
+  await expect(page.getByLabel("Tytuły: wielkość")).toHaveText("80%");
+  await expect(page.getByText("Ustawione teraz:")).toContainText("Tytuły 80%");
+  // h1 ma 1.5rem = 24 px; domyślnie 90%, po dwóch „mniejsze” 80%
   const h1Size = () => page.locator("h1").first().evaluate((e) => getComputedStyle(e).fontSize);
-  expect(await h1Size()).toBe("21.6px");
+  expect(await h1Size()).toBe("19.2px");
   // Odstępy i kółka też osobno
   await page.getByRole("button", { name: "Kółka do odhaczania: większe" }).click();
-  await expect(page.getByLabel("Kółka do odhaczania: wielkość")).toHaveText("105%");
+  await expect(page.getByLabel("Kółka do odhaczania: wielkość")).toHaveText("100%");
 
   await page.reload();
-  await expect(page.getByLabel("Tytuły: wielkość")).toHaveText("90%");
-  expect(await h1Size()).toBe("21.6px");
+  await expect(page.getByLabel("Tytuły: wielkość")).toHaveText("80%");
+  expect(await h1Size()).toBe("19.2px");
 
-  await page.getByRole("button", { name: "Przywróć 100%" }).click();
-  await expect(page.getByText("Ustawione teraz:")).toContainText("wszystko 100%");
-  expect(await h1Size()).toBe("24px");
+  await page.getByRole("button", { name: "Przywróć domyślne" }).click();
+  await expect(page.getByText("Ustawione teraz:")).toContainText("wszystko domyślne");
+  expect(await h1Size()).toBe("21.6px");
 });
 
 test("pola do pisania mają co najmniej 16 px także przy mniejszym tekście (iPhone nie przybliża ekranu)", async ({ page }) => {
@@ -905,7 +905,7 @@ test("pola do pisania mają co najmniej 16 px także przy mniejszym tekście (iP
   await page.goto("/ustawienia/wyglad");
   const smaller = page.getByRole("button", { name: "Tekst: mniejsze" });
   for (let i = 0; i < 4; i++) await smaller.click();
-  await expect(page.getByLabel("Tekst: wielkość")).toHaveText("80%");
+  await expect(page.getByLabel("Tekst: wielkość")).toHaveText("65%");
   const smallestField = () =>
     page.evaluate(() =>
       Math.min(...[...document.querySelectorAll("input, textarea, select")].map((e) => parseFloat(getComputedStyle(e).fontSize))),
@@ -918,7 +918,7 @@ test("pola do pisania mają co najmniej 16 px także przy mniejszym tekście (iP
   // Zwykły tekst dalej się zmniejsza
   expect(await page.locator("body").evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeLessThan(16);
   await page.goto("/ustawienia/wyglad");
-  await page.getByRole("button", { name: "Przywróć 100%" }).click();
+  await page.getByRole("button", { name: "Przywróć domyślne" }).click();
 });
 
 test("wygląd: podgląd przepisu, stuknięty element zmienia się od razu", async ({ page }) => {
@@ -928,20 +928,20 @@ test("wygląd: podgląd przepisu, stuknięty element zmienia się od razu", asyn
   await preview.scrollIntoViewIfNeeded();
   const title = preview.getByRole("heading", { name: "Placki ziemniaczane" });
   const size = () => title.evaluate((e) => getComputedStyle(e).fontSize);
-  expect(await size()).toBe("24px");
+  expect(await size()).toBe("21.6px");
   // Stuknięcie tytułu w podglądzie wybiera grupę "Tytuły" i pokazuje jej przyciski pod podglądem
   await title.click();
   await expect(page.locator(".scale-preview-bar")).toContainText("Tytuły");
   await page.getByRole("button", { name: "Podgląd: większe" }).click();
-  await expect(page.getByLabel("Podgląd: wielkość")).toHaveText("105%");
-  await expect(page.getByLabel("Tytuły: wielkość")).toHaveText("105%");
-  expect(await size()).toBe("25.2px");
+  await expect(page.getByLabel("Podgląd: wielkość")).toHaveText("95%");
+  await expect(page.getByLabel("Tytuły: wielkość")).toHaveText("95%");
+  expect(await size()).toBe("22.8px");
   await page.screenshot({ path: "test-results/wyglad-podglad.png" });
   // Minutnik w podglądzie to osobna grupa
   await preview.locator(".timer-time").click();
   await expect(page.locator(".scale-preview-bar")).toContainText("Minutnik");
-  await page.getByRole("button", { name: "Przywróć 100%" }).click();
-  expect(await size()).toBe("24px");
+  await page.getByRole("button", { name: "Przywróć domyślne" }).click();
+  expect(await size()).toBe("21.6px");
 });
 
 test("zdjęcie przepisu: gdy żadne nie pasuje, pokazuje inne albo bierze własne", async ({ page }) => {
@@ -1346,21 +1346,21 @@ test("czat: odpowiedź nie ginie po przejściu na inną zakładkę, wielkość c
 
   // Czat ma własną grupę w Ustawieniach → Wygląd
   const bubble = page.locator(".bubble.assistant").first();
-  expect(await bubble.evaluate((e) => getComputedStyle(e).fontSize)).toBe("16px");
+  expect(await bubble.evaluate((e) => getComputedStyle(e).fontSize)).toBe("15.2px");
   await page.goto("/ustawienia/wyglad");
   const smaller = page.getByRole("button", { name: "Czat: mniejsze" });
   await smaller.click();
   await smaller.click();
-  await expect(page.getByLabel("Czat: wielkość")).toHaveText("90%");
-  expect(await page.locator(".scale-preview .bubble.user").evaluate((e) => getComputedStyle(e).fontSize)).toBe("14.4px");
+  await expect(page.getByLabel("Czat: wielkość")).toHaveText("85%");
+  expect(await page.locator(".scale-preview .bubble.user").evaluate((e) => getComputedStyle(e).fontSize)).toBe("13.6px");
   // Rozmowa przetrwała też przeładowanie aplikacji
   await page.goto("/czat");
   await expect(page.getByText("Może owsianka z owocami?")).toBeVisible();
-  expect(await bubble.evaluate((e) => getComputedStyle(e).fontSize)).toBe("14.4px");
+  expect(await bubble.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13.6px");
   await page.screenshot({ path: "test-results/czat-po.png" });
   await page.getByRole("button", { name: "Nowa rozmowa" }).click();
   await page.goto("/ustawienia/wyglad");
-  await page.getByRole("button", { name: "Przywróć 100%" }).click();
+  await page.getByRole("button", { name: "Przywróć domyślne" }).click();
 });
 
 test("motyw: wybór w Wyglądzie zmienia kolory od razu i zostaje po ponownym otwarciu", async ({ page }) => {
@@ -1791,4 +1791,18 @@ test("statystyki korzystania: wiersz w Konto i domownicy otwiera panel z okresem
   await week;
   await expect(page.getByRole("button", { name: "7 dni" })).toHaveAttribute("aria-pressed", "true");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/statystyki.png` });
+});
+
+test("kalendarz: „zmień adres” daje nowy adres, a stary przestaje działać", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await login(page);
+  const before = ((await (await server.get("/api/calendar/link")).json()) as { path: string }).path;
+  await page.goto("/ustawienia/informacje");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "zmień adres" }).click();
+  await expect(page.getByText("Nowy adres skopiowany")).toBeVisible();
+  const after = ((await (await server.get("/api/calendar/link")).json()) as { path: string }).path;
+  expect(after).not.toBe(before);
+  expect((await server.get(before)).status()).toBe(404);
+  expect((await server.get(after)).status()).toBe(200);
 });

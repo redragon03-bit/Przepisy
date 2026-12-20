@@ -10,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFi
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 
-from ..auth import forget_owner_name, require_owner
+from ..auth import forget_members, forget_owner_name, require_owner
 from ..database import get_db
 from ..models import Recipe
 from ..schemas import BackupFile, RestoreResult
@@ -77,3 +77,5 @@ def restore_backup(file: UploadFile):
             return result
         except backup.RestoreError as exc:
             raise HTTPException(400, str(exc)) from exc
+        finally:
+            forget_members()  # konta domowników mogły się zmienić, także gdy przywracanie padło w połowie

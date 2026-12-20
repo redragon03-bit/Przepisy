@@ -102,7 +102,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     icon: "⚙️",
     title: "Ustawienia (pod „Więcej”)",
     items: [
-      "Wygląd: wielkość tytułów, tekstu, składników i zakupów, małych napisów, trybu gotowania, minutnika, kółek i odstępów – każda osobno, co 5% (przycisk „Przywróć 100%” cofa wszystko).",
+      "Wygląd: wielkość tytułów, tekstu, składników i zakupów, małych napisów, trybu gotowania, minutnika, kółek i odstępów – każda osobno, co 5% (przycisk „Przywróć domyślne” cofa wszystko).",
       "Promocje: przełącznik „Ceny z gazetek przy składnikach” chowa plakietki 🏷️ w przepisach i na liście zakupów.",
       "W domu: przełącznik „Dodawanie z paragonu” (domyślnie wyłączony, osobno dla każdego konta; do 10 paragonów dziennie).",
       "Kopia zapasowa i przywracanie, porządki w składnikach i kategoriach.",

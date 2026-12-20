@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.31.2
+
+- Wygląd: nowe domyślne wielkości (tytuły 90%, tekst 85%, reszta 95%) - takie, jakie ustawiłeś u siebie. Suwaki w Ustawieniach → Wygląd zostają, przycisk to teraz „Przywróć domyślne”.
+- Ustawienia → Informacje: przy kalendarzu planu „zmień adres” - stary adres przestaje działać (gdy wyciekł), nowy trzeba wkleić w Home Assistant. Obecny adres po aktualizacji działa dalej.
+- Domownicy: gazetki sprawdzą ręcznie najwyżej raz na godzinę, a listy ze zdjęciami wczytują się szybciej. Bezpieczeństwo: link do filmu z sieci domowej jest odrzucany, odpowiedzi mają nagłówki utwardzające, przyczyna odrzuconego zdjęcia trafia do logu.
+
 ## 0.31.1
 
 - Propozycja planu tygodnia i pomysły z promocji są prywatne: domownik nie zobaczy cudzych wyników, a stare znikają z pamięci.

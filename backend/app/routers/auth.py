@@ -12,6 +12,7 @@ from ..auth import (
     client_address,
     current_user,
     find_member,
+    forget_members,
     forget_owner_name,
     hash_password,
     make_session_token,
@@ -130,6 +131,7 @@ def add_account(data: AccountIn, db: Session = Depends(get_db)):
         raise HTTPException(400, "Najpierw ustaw hasło aplikacji (opcja app_password w dodatku)")
     db.add(User(name=_check_name(db, data.name, -1), password_hash=hash_password(data.password)))
     db.commit()
+    forget_members()
     return _accounts(db)
 
 
@@ -166,6 +168,7 @@ def update_account(user_id: int, data: AccountPatch, db: Session = Depends(get_d
             raise HTTPException(400, "Hasło musi mieć co najmniej 4 znaki")
         user.password_hash = hash_password(data.password)
     db.commit()
+    forget_members()
     return _accounts(db)
 
 
@@ -186,6 +189,7 @@ def delete_account(user_id: int, db: Session = Depends(get_db)):
         db.query(model).filter_by(account=user.id).delete()
     db.delete(user)
     db.commit()
+    forget_members()
     for filename in files:
         images.delete_image(filename)
     return _accounts(db)
@@ -202,5 +206,6 @@ def change_own_password(data: OwnPasswordIn, request: Request, response: Respons
         raise HTTPException(400, "Stare hasło się nie zgadza")
     member.password_hash = hash_password(data.new_password)
     db.commit()
+    forget_members()
     # Nowe ciasteczko - stare (z poprzednim hasłem) już nie działa
     _set_cookie(request, response, make_session_token(member.id, member.password_hash))

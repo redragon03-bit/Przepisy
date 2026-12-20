@@ -1,5 +1,6 @@
 """API przepisów: lista, wyszukiwanie, szczegóły, dodawanie, edycja, usuwanie."""
 
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
@@ -40,6 +41,7 @@ from ..services.kitchen import OWNER, Marks
 from ..services.uploads import read_limited
 
 router = APIRouter(prefix="/api/recipes", tags=["przepisy"], dependencies=[Depends(require_auth)])
+log = logging.getLogger(__name__)
 
 
 def to_summary(recipe: Recipe, marks: Marks | None = None) -> RecipeSummary:
@@ -350,6 +352,8 @@ def mark_cooked(
         try:
             image = images.save_image_bytes(data)
         except Exception as exc:
+            # Przyczyna do logu dodatku (np. format zdjęcia z iPhone'a, którego Pillow nie czyta)
+            log.warning("Zdjęcie odrzucone: %s: %s", exc.__class__.__name__, exc)
             raise HTTPException(400, "Nie udało się odczytać zdjęcia") from exc
     marks = Marks(db, user)
     mark = marks.edit(recipe)
@@ -551,6 +555,8 @@ def image_from_url(recipe_id: int, data: ImageFromUrl, db: Session = Depends(get
     try:
         filename = images.save_image_bytes(images.fetch_best(data.url))
     except Exception as exc:
+        # Przyczyna do logu dodatku (np. format zdjęcia z iPhone'a, którego Pillow nie czyta)
+        log.warning("Zdjęcie odrzucone: %s: %s", exc.__class__.__name__, exc)
         raise HTTPException(400, "Nie udało się pobrać tego zdjęcia - wybierz inne") from exc
     images.delete_image(recipe.image)
     recipe.image = filename
@@ -575,6 +581,8 @@ def upload_main_image(recipe_id: int, file: UploadFile, db: Session = Depends(ge
     try:
         filename = images.save_image_bytes(data)
     except Exception as exc:
+        # Przyczyna do logu dodatku (np. format zdjęcia z iPhone'a, którego Pillow nie czyta)
+        log.warning("Zdjęcie odrzucone: %s: %s", exc.__class__.__name__, exc)
         raise HTTPException(400, "Nie udało się odczytać obrazka") from exc
     images.delete_image(recipe.image)
     recipe.image = filename

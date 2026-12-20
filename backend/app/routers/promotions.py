@@ -1,6 +1,7 @@
 """API promocji z gazetek: lista produktów w promocji, przepisy z nimi i pomysły od AI."""
 
 import logging
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -145,9 +146,18 @@ def get_status(db: Session = Depends(get_db)):
     )
 
 
+# Domownik może sprawdzić gazetki ręcznie najwyżej raz na tyle czasu od ostatniego sprawdzenia
+# (także nocnego, automatycznego) - oszczędza darmowe limity AI
+MEMBER_REFRESH_COOLDOWN = timedelta(hours=1)
+
+
 @router.post("/refresh", response_model=PromoStatus, status_code=202)
-def refresh(db: Session = Depends(get_db)):
+def refresh(db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
     """Sprawdza gazetki teraz (w tle) - AI czyta tylko te, których jeszcze nie było."""
+    last = promotions.status.last_check
+    if not user.is_owner and last is not None and datetime.now() - last < MEMBER_REFRESH_COOLDOWN:
+        minutes = int((MEMBER_REFRESH_COOLDOWN - (datetime.now() - last)).total_seconds() // 60) + 1
+        raise HTTPException(429, f"Gazetki były sprawdzane niedawno - spróbuj za {minutes} min.")
     if not promotions.configured_stores():
         raise HTTPException(400, "Nie wybrano sklepów - ustaw je w opcjach dodatku (promo_stores).")
     if not ai.get_settings().ai_enabled:

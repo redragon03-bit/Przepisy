@@ -2,7 +2,13 @@
 
 > Dokument powstał w wyniku pełnego przeglądu kodu (`backend/app`, `frontend/src`, `ha-addon/`, `Dockerfile`, `.github/workflows/ci.yml`) pod kątem funkcjonalności, jakości kodu, refaktoryzacji, bezpieczeństwa oraz funkcji spotykanych w konkurencyjnych aplikacjach (Paprika 3, Mealie, Tandoor, Cookidoo, AnyList/Bring!, Samsung Food).
 >
-> **Nic nie zostało jeszcze wdrożone** — dokument służy do wspólnego przeglądu i wyboru priorytetów.
+> **Stan na 20.12.2026 (wersja 0.31.x).** Dokument powstał 25.11.2026; poniższe opisy pokazują kod z tamtej chwili.
+>
+> - **Zrobione:** walidacja `source_url` i trwałe minutniki w SQLite (0.25.1); limity rozmiaru stron, zdjęć i ZIP, blokada logowania per urządzenie za proxy, sprawdzana aktualizacja `yt-dlp` (0.29.3); łączenie `1000 g` → `1 kg` na liście zakupów; eksport JSON-LD w kopii zapasowej.
+> - **W PR #151 (0.31.1):** wyniki `_suggestions` / `_ideas` prywatne dla każdej osoby z limitem, uploady czytane z limitem odczytanych bajtów.
+> - **W PR #152 (0.31.2):** kontrola adresu przed `yt-dlp`, nagłówki bezpieczeństwa, przerwa w ręcznym odświeżaniu gazetek dla domownika, osobny token kalendarza z „zmień adres”, pamięć kont domowników, logowanie przyczyny odrzuconego zdjęcia, test zgodności opcji dodatku z `config.py`. Blokada przy `_failed_until` okazała się zbędna (pojedyncze operacje na słowniku są w CPython niepodzielne).
+> - **Odrzucone:** wspólna lista zakupów domowników (każdy ma osobną kuchnię z wyboru).
+> - **Plan dalszych prac:** dokument „Smocza strawa: otwarte zadania i plan działania” (Claude Doc).
 
 ---
 

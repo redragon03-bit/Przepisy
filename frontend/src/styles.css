@@ -40,15 +40,16 @@
 
   /* Rozmiary: płynnie rosną z szerokością ekranu (iPhone 13 = 390 px) */
   /* Skala z Ustawień → Wygląd (lib/uiScale.ts ustawia --s-* na <html>; 1 = 100%) */
-  --s-title: 1;
-  --s-body: 1;
-  --s-list: 1;
-  --s-small: 1;
-  --s-kitchen: 1;
-  --s-timer: 1;
-  --s-chat: 1;
-  --s-check: 1;
-  --s-space: 1;
+  /* Domyślne jak DEFAULT_SCALES w lib/uiScale.ts (zanim skrypt ustawi zapisane) */
+  --s-title: 0.9;
+  --s-body: 0.85;
+  --s-list: 0.95;
+  --s-small: 0.95;
+  --s-kitchen: 0.95;
+  --s-timer: 0.95;
+  --s-chat: 0.95;
+  --s-check: 0.95;
+  --s-space: 0.95;
   --fs-small: calc(clamp(13px, 3.4vw, 14px) * var(--s-small));
   --fs-body: calc(clamp(16px, 4.3vw, 17px) * var(--s-body));
   --fs-list: calc(clamp(17px, 4.6vw, 19px) * var(--s-body));

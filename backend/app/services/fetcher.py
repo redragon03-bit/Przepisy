@@ -24,18 +24,23 @@ class FetchError(Exception):
     """Nie udało się pobrać strony - komunikat jest pokazywany użytkownikowi."""
 
 
+def ensure_internet_host(host: str) -> None:
+    """Rzuca FetchError, gdy nazwa wskazuje na sieć domową (router, Home Assistant, sam serwer)."""
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
+    except (socket.gaierror, UnicodeError):
+        return  # nie da się sprawdzić (np. serwer za proxy) - klient sam zgłosi błąd połączenia
+    if any(not ipaddress.ip_address(a.split("%")[0]).is_global for a in addresses):
+        raise FetchError("Ten link prowadzi do sieci domowej - aplikacja pobiera tylko strony z internetu.")
+
+
 def _only_internet(request: httpx.Request) -> None:
-    """Nie pobieramy niczego z sieci domowej (router, Home Assistant, sam serwer).
+    """Nie pobieramy niczego z sieci domowej.
 
     Sprawdzane przy każdym zapytaniu, także po przekierowaniu - strona w internecie
     mogłaby przekierować na adres w sieci domowej.
     """
-    try:
-        addresses = {info[4][0] for info in socket.getaddrinfo(request.url.host, None)}
-    except (socket.gaierror, UnicodeError):
-        return  # nie da się sprawdzić (np. serwer za proxy) - httpx sam zgłosi błąd połączenia
-    if any(not ipaddress.ip_address(a.split("%")[0]).is_global for a in addresses):
-        raise FetchError("Ten link prowadzi do sieci domowej - aplikacja pobiera tylko strony z internetu.")
+    ensure_internet_host(request.url.host)
 
 
 def _http_error(status: int) -> FetchError:

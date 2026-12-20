@@ -73,6 +73,23 @@ async def log_slow_requests(request: Request, call_next):
     return response
 
 
+# Utwardzenie odpowiedzi: przeglądarka nie zgaduje typu pliku, nie wysyła adresu aplikacji do
+# obcych stron (link do źródła przepisu) i nie pozwala osadzić aplikacji w ramce na cudzej stronie
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+    "X-Frame-Options": "DENY",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
 def _usage_of(request: Request) -> int | None:
     """Kto wysłał zapytanie (do statystyk) - zapisuje czas i ekran; None = niezalogowany."""
     # Hasło w nagłówku (Skróty iOS, proxy HA) pomijamy: to nie korzystanie z aplikacji, a drugie

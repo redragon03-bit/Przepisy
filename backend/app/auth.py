@@ -189,6 +189,41 @@ def record_login(client: str, success: bool) -> None:
         _failures[key] = (count, now + LOCK_SECONDS)
 
 
+# Konta domowników w pamięci na chwilę: bez tego każde zapytanie (także każda miniaturka
+# na liście przepisów) otwierałoby bazę. Zmiana lub usunięcie konta czyści wpis od razu.
+MEMBER_CACHE_SECONDS = 30
+_members: dict[int, tuple[float, tuple[int, str, str] | None]] = {}
+# Zwiększane przy każdej zmianie kont: odczyt z bazy sprzed zmiany nie trafi już do pamięci
+_generation = [0]
+
+
+def _member(user_id) -> tuple[int, str, str] | None:
+    """(id, skrót hasła, nazwa) domownika albo None, gdy konta nie ma."""
+    from .models import User
+
+    if not isinstance(user_id, int):
+        return None
+    now = time.monotonic()
+    cached = _members.get(user_id)
+    if cached and cached[0] > now:
+        return cached[1]
+    generation = _generation[0]
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+        member = (user.id, user.password_hash, user.name) if user else None
+    if len(_members) > 100:
+        _members.clear()
+    if generation == _generation[0]:
+        _members[user_id] = (now + MEMBER_CACHE_SECONDS, member)
+    return member
+
+
+def forget_members() -> None:
+    """Po zmianie kont (hasło, nazwa, usunięcie, przywrócenie kopii) i w testach."""
+    _generation[0] += 1
+    _members.clear()
+
+
 def user_from_request(request: Request) -> CurrentUser | None:
     """Kto jest zalogowany (None = nikt)."""
     if not get_settings().app_password:
@@ -210,13 +245,10 @@ def user_from_request(request: Request) -> CurrentUser | None:
     except BadSignature:
         return None
     if isinstance(data, dict):
-        from .models import User
-
-        with SessionLocal() as db:
-            user = db.get(User, data.get("u"))
-        if user is None or not hmac.compare_digest(str(data.get("t")), _member_tag(user.id, user.password_hash)):
+        member = _member(data.get("u"))
+        if member is None or not hmac.compare_digest(str(data.get("t")), _member_tag(*member[:2])):
             return None
-        return CurrentUser(user.id, user.name)
+        return CurrentUser(member[0], member[2])
     if hmac.compare_digest(str(data), _password_tag()):
         return CurrentUser(None, owner_name())
     return None

@@ -15,15 +15,22 @@ export default function InfoSection({ auth }: { auth: AuthStatus }) {
   const ai = aiProviders(auth);
 
   // Adres z tokenem - kalendarz pobiera go sam, bez logowania. `app` = adres do linków w wydarzeniach.
-  const copyCalendar = async () => {
-    const link = await run(() => api.calendarLink());
+  const copyCalendar = async (reset = false) => {
+    const link = await run(() => (reset ? api.resetCalendarLink() : api.calendarLink()));
     if (!link) return;
     const url = `${location.origin}${link.path}&app=${encodeURIComponent(location.origin)}`;
     try {
       await navigator.clipboard.writeText(url);
-      toast("Skopiowano adres kalendarza.");
+      toast(reset ? "Nowy adres skopiowany. Wklej go w kalendarzu HA." : "Skopiowano adres kalendarza.");
     } catch {
       window.prompt("Adres kalendarza:", url);
+    }
+  };
+
+  // Gdy adres wyciekł: nowy token, stary adres przestaje działać (bez zmiany hasła)
+  const resetCalendar = () => {
+    if (window.confirm("Stary adres kalendarza przestanie działać i trzeba będzie wkleić nowy w Home Assistant. Zmienić adres?")) {
+      void copyCalendar(true);
     }
   };
 
@@ -39,8 +46,12 @@ export default function InfoSection({ auth }: { auth: AuthStatus }) {
       {owner && (
         <p>
           Plan posiłków jako kalendarz (HA, Google, iPhone):{" "}
-          <button type="button" className="link" onClick={copyCalendar}>
+          <button type="button" className="link" onClick={() => void copyCalendar()}>
             kopiuj adres
+          </button>
+          {" · "}
+          <button type="button" className="link" onClick={resetCalendar}>
+            zmień adres
           </button>
         </p>
       )}
