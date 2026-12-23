@@ -83,7 +83,7 @@ def find_ingredient(db: Session, name: str) -> Ingredient | None:
 # Ta sama lista jest w aplikacji (similar.ts: OTHER_PRODUCTS).
 _OTHER_PRODUCTS = [
     ("cukierk", "cukierek"), ("oliwk", "oliwek"), ("olejek", "olejk"), ("kaszank", "kaszanek"),
-    ("kaszk", "kaszek"), ("fasolk", "fasolek"), ("smietank", "smietanek"), ("salatk", "salatek"),
+    ("fasolk", "fasolek"), ("smietank", "smietanek"), ("salatk", "salatek"),
     ("ciastk", "ciastek"), ("czekoladk", "czekoladek"), ("herbatnik",), ("makaronik",),
     ("pasztecik",),
 ]

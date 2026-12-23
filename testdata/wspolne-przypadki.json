@@ -605,6 +605,11 @@
    "a": "makaron",
    "b": "makaroniki",
    "podobne": false
+  },
+  {
+   "a": "kasza manna",
+   "b": "kaszka manna",
+   "podobne": true
   }
  ]
 }

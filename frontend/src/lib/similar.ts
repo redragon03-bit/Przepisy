@@ -21,7 +21,7 @@ export function productWords(text: string): string[] {
 // to nie "oliwa". Ta sama lista jest na serwerze (services/ingredients.py: _OTHER_PRODUCTS).
 const OTHER_PRODUCTS = [
   ["cukierk", "cukierek"], ["oliwk", "oliwek"], ["olejek", "olejk"], ["kaszank", "kaszanek"],
-  ["kaszk", "kaszek"], ["fasolk", "fasolek"], ["smietank", "smietanek"], ["salatk", "salatek"],
+  ["fasolk", "fasolek"], ["smietank", "smietanek"], ["salatk", "salatek"],
   ["ciastk", "ciastek"], ["czekoladk", "czekoladek"], ["herbatnik"], ["makaronik"],
   ["pasztecik"],
 ];
