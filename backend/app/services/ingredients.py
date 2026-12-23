@@ -78,10 +78,27 @@ def find_ingredient(db: Session, name: str) -> Ingredient | None:
     return next((i for i in sorted(candidates, key=lambda i: i.id) if similar(name, i.name)), None)
 
 
+# Inne produkty, które różnią się od podstawowego tylko końcówką: "cukierki" to nie "cukier", "oliwki"
+# to nie "oliwa". Początki wyrazów bez ogonków; formy jednego produktu w jednej grupie.
+# Ta sama lista jest w aplikacji (similar.ts: OTHER_PRODUCTS).
+_OTHER_PRODUCTS = [
+    ("cukierk", "cukierek"), ("oliwk", "oliwek"), ("olejek", "olejk"), ("kaszank", "kaszanek"),
+    ("kaszk", "kaszek"), ("fasolk", "fasolek"), ("smietank", "smietanek"), ("salatk", "salatek"),
+    ("ciastk", "ciastek"), ("czekoladk", "czekoladek"), ("herbatnik",), ("makaronik",),
+    ("pasztecik",),
+]
+
+
+def _other_product(word: str) -> int | None:
+    return next((i for i, starts in enumerate(_OTHER_PRODUCTS) if word.startswith(starts)), None)
+
+
 def similar_word(a: str, b: str) -> bool:
     """Ten sam wyraz w innej formie: 'pomidor' i 'pomidory', 'jajko' i 'jajka' (bez ogonków)."""
     if a == b:
         return True
+    if _other_product(a) != _other_product(b):
+        return False
     common = 0
     while common < min(len(a), len(b)) and a[common] == b[common]:
         common += 1

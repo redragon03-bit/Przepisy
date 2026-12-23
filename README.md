@@ -182,7 +182,7 @@ Aplikacja: http://localhost:8000. Dane są w folderze `./data`.
 | `GEMINI_MODEL`      | Model Gemini                                                      | `gemini-flash-latest` |
 | `GEMINI_FALLBACK_MODEL` | Model próbowany, gdy główny jest przeciążony                  | `gemini-flash-lite-latest` |
 | `GROQ_API_KEY`      | Darmowy klucz z https://console.groq.com (zapasowe AI)            | puste             |
-| `GROQ_MODEL`        | Model Groq (darmowe nie czytają zdjęć; wycofany zastępujemy domyślnym) | `openai/gpt-oss-120b` |
+| `GROQ_MODEL`        | Model Groq (wycofany zastępujemy domyślnym; zdjęcia czyta osobny model) | `openai/gpt-oss-120b` |
 | `MISTRAL_API_KEY`   | Darmowy klucz z https://console.mistral.ai (zapasowe AI)          | puste             |
 | `MISTRAL_MODEL`     | Model Mistral                                                     | `mistral-small-latest` |
 | `HA_URL`, `HA_TOKEN` | Home Assistant do wysyłki listy zakupów (poza dodatkiem HA)     | puste |
@@ -451,7 +451,7 @@ danych dodatku (nie widać go w File editor ani Samba) - najprościej pobrać ko
 - **AI może się pomylić** – każdy przepis da się edytować.
 - **Paragony** – nazwy na paragonach są skrócone, a druk termiczny blaknie, więc kilka pozycji
   zwykle trzeba poprawić (aplikacja zapamiętuje poprawki). Paragon czytają tylko AI, które widzą
-  obrazy (Gemini, Claude, Mistral z modelem obsługującym zdjęcia); Groq nie. Gdy darmowy limit
+  obrazy (Gemini, Claude, Mistral z modelem obsługującym zdjęcia, Groq). Gdy darmowy limit
   Gemini się skończy, a nie ma innego klucza, odczyt pokaże błąd – spróbuj później.
 - **Wyszukiwanie po składnikach** działa na nazwach kanonicznych; „ser” znajdzie
   „ser żółty”, ale nie „serek”. Nazwę do wyszukiwania można poprawić w edycji przepisu.

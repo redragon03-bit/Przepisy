@@ -524,5 +524,87 @@
    "b": "kawy",
    "ten_sam": true
   }
+ ],
+ "podobne_nazwy": [
+  {
+   "a": "cukier",
+   "b": "cukierki",
+   "podobne": false
+  },
+  {
+   "a": "cukier",
+   "b": "cukierek",
+   "podobne": false
+  },
+  {
+   "a": "oliwa",
+   "b": "oliwki",
+   "podobne": false
+  },
+  {
+   "a": "olej",
+   "b": "olejek",
+   "podobne": false
+  },
+  {
+   "a": "kasza",
+   "b": "kaszanka",
+   "podobne": false
+  },
+  {
+   "a": "fasola",
+   "b": "fasolka",
+   "podobne": false
+  },
+  {
+   "a": "śmietana",
+   "b": "śmietanka",
+   "podobne": false
+  },
+  {
+   "a": "sałata",
+   "b": "sałatka",
+   "podobne": false
+  },
+  {
+   "a": "ciasto",
+   "b": "ciastka",
+   "podobne": false
+  },
+  {
+   "a": "ciastko",
+   "b": "ciastka",
+   "podobne": true
+  },
+  {
+   "a": "pomidor",
+   "b": "pomidory",
+   "podobne": true
+  },
+  {
+   "a": "cebula",
+   "b": "cebulka",
+   "podobne": true
+  },
+  {
+   "a": "piersi z kurczaka",
+   "b": "kurczak pierś",
+   "podobne": true
+  },
+  {
+   "a": "jajko",
+   "b": "jajka",
+   "podobne": true
+  },
+  {
+   "a": "herbata",
+   "b": "herbatniki",
+   "podobne": false
+  },
+  {
+   "a": "makaron",
+   "b": "makaroniki",
+   "podobne": false
+  }
  ]
 }

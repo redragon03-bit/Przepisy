@@ -65,11 +65,15 @@ def _publish(user: CurrentUser) -> None:
         plan_sensor.publish_in_background()
 
 
-def _tidy_and_commit(db: Session, user: CurrentUser, added_after: int | None = None, **kwargs) -> None:
-    """Porządek listy (shopping.tidy), zapis, a dopiero potem zmiany w HA - baza nie czeka na HA."""
+def _tidy_and_commit(db: Session, user: CurrentUser, added_after: int | None = None,
+                     ha_first: list[tuple[str, str]] = (), **kwargs) -> None:
+    """Porządek listy (shopping.tidy), zapis, a dopiero potem zmiany w HA - baza nie czeka na HA.
+
+    `ha_first` - zmiany w HA, które mają pójść przed tymi z porządków.
+    """
     _removed, ha_changes = shopping.tidy(db, user, added_after, **kwargs)
     db.commit()
-    shopping.update_in_home_assistant(ha_changes)
+    shopping.update_in_home_assistant([*ha_first, *ha_changes])
     _publish(user)
 
 
@@ -175,6 +179,8 @@ def update_item(item_id: int, data: ShoppingItemPatch, db: Session = Depends(get
                 user: CurrentUser = Depends(current_user)):
     item = _get(db, item_id, user)
     fresh: set[int] = set()
+    ha_changes: list[tuple[str, str]] = []
+    renamed = False
     if data.checked is not None and data.checked != item.checked:
         item.checked = data.checked
         # Odhaczone = kupione, jest w domu; odznaczone (pomyłka) - znowu nie ma
@@ -183,17 +189,21 @@ def update_item(item_id: int, data: ShoppingItemPatch, db: Session = Depends(get
         else:
             shopping.not_bought(db, [item], user)
         if item.ha_text:
-            shopping.update_in_home_assistant([(item.ha_text, "completed" if item.checked else "needs_action")])
+            ha_changes.append((item.ha_text, "completed" if item.checked else "needs_action"))
     if data.text is not None and data.text.strip() and data.text.strip() != item.text:
         rename(item, data.text.strip())
+        renamed = True
         # Nowa nazwa liczy się jak dopisanie: ten produkt znika z "Kupione"
         if not item.checked:
             fresh.add(item.id)
-    text = item.text
-    _tidy_and_commit(db, user, fresh_ids=fresh, prefer=item.id)
+    text, ha_text = item.text, item.ha_text
+    _tidy_and_commit(db, user, ha_first=ha_changes, fresh_ids=fresh, prefer=item.id)
     kept = _kept(db, user, item_id, text)
     if kept is None:
         raise HTTPException(409, "Lista zmieniła się w międzyczasie - odśwież ją")
+    # Po połączeniu wpis w HA mógł przejść na inną pozycję albo zniknąć - zmieniamy nazwę tylko, gdy został
+    if renamed and ha_text and kept.ha_text == ha_text:
+        _rename_in_ha(db, kept)
     # Po zmianie nazwy promocje dobieramy od nowa
     return to_out(kept, _promos(db))
 
@@ -215,17 +225,25 @@ def rename(item: ShoppingItem, text: str) -> None:
     item.amount, item.unit = None, ""
     if not _same_ingredient(item.name, text):
         item.name = ""
-    if item.ha_text and shopping.rename_in_home_assistant(item.ha_text, text):
-        item.ha_text = text
+
+
+def _rename_in_ha(db: Session, item: ShoppingItem) -> None:
+    """Nowa nazwa w HA, już po zapisie listy. Gdy HA nie odpowie, pozycja pamięta stary wpis."""
+    old, new = item.ha_text, item.text
+    if not shopping.rename_in_home_assistant(old, new):
+        return
+    # W czasie rozmowy z HA pozycja mogła zostać usunięta albo zmieniona - wtedy niczego nie nadpisujemy
+    db.query(ShoppingItem).filter_by(id=item.id, ha_text=old).update({"ha_text": new})
+    db.commit()
 
 
 @router.delete("/{item_id}", status_code=204)
 def delete_item(item_id: int, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
     item = _get(db, item_id, user)
-    if item.ha_text:
-        shopping.update_in_home_assistant([(item.ha_text, "remove")])
+    ha_changes = [(item.ha_text, "remove")] if item.ha_text else []
     db.delete(item)
     db.commit()
+    shopping.update_in_home_assistant(ha_changes)
     _publish(user)
 
 
@@ -241,9 +259,10 @@ def clear(only_checked: bool = True, db: Session = Depends(get_db), user: Curren
     else:
         # Cała lista wyczyszczona - plan można znów dodać do zakupów
         db.query(MealPlanEntry).filter(owned(MealPlanEntry.user_id, user)).update({"in_shopping": False})
-    shopping.update_in_home_assistant([(i.ha_text, "remove") for i in query if i.ha_text])
+    ha_changes = [(i.ha_text, "remove") for i in query if i.ha_text]
     query.delete()
     db.commit()
+    shopping.update_in_home_assistant(ha_changes)
     _publish(user)
 
 

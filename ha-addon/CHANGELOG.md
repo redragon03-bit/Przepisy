@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.33.2
+
+- Zakupy: odhaczanie, zmiana nazwy i usuwanie działają także wtedy, gdy właśnie importuje się przepis ze zdjęciami albo Home Assistant odpowiada wolno. „Cukierki” nie wpisują już do „W domu” cukru, a „oliwki” oliwy.
+- Promocje: w nocy aplikacja czyta główne gazetki (także Biedronkę „Od wtorku” i „Od niedzieli”), a pomija zabawki, prezenty i alkohol. Promocje z gazetek bez daty końca znikają po 14 dniach. Gdy Gemini jest przeciążone, zdjęcia może odczytać Groq.
+- Aplikacja i lista promocji wczytują się szybciej przy słabym zasięgu, a nowe zdjęcie przepisu od razu ma miniaturę. Serwer sprawdza logowanie, zanim zacznie przyjmować plik.
+
 ## 0.33.1
 
 - Zakupy: usunięte, odhaczone i dopisane pozycje nie giną ani nie wracają, także bez zasięgu i gdy dopiszesz coś z przepisu zaraz po „Wyczyść listę”. „Cofnij” jest czytelne w każdym motywie, a długą listę z paragonu da się przewinąć palcem.

@@ -18,7 +18,7 @@
 - **xai_api_key** - klucz Grok z https://console.x.ai → API Keys (xAI nalicza opłaty za użycie, czasem daje darmowe kredyty).
 - **xai_model** - model Grok. Domyślny `grok-4-1-fast-non-reasoning`. Gdy xAI wycofa ustawiony model, aplikacja sama wybierze aktualny szybki model Grok.
 - **groq_api_key** - darmowy klucz z https://console.groq.com (logowanie kontem Google, bez karty) → API Keys.
-- **groq_model** - model Groq. Domyślny `openai/gpt-oss-120b`. Gdy Groq wycofa ustawiony model, aplikacja sama użyje domyślnego. Darmowe modele Groq nie czytają zdjęć - zdjęcia przepisów obsługują Gemini i Mistral.
+- **groq_model** - model Groq. Domyślny `openai/gpt-oss-120b`. Gdy Groq wycofa ustawiony model, aplikacja sama użyje domyślnego. Zdjęcia (najwyżej 3 naraz) czyta osobny model Groq, którego się nie ustawia.
 - **mistral_api_key** - darmowy klucz z https://console.mistral.ai (plan „Experiment”, weryfikacja numerem telefonu) → API Keys.
 - **mistral_model** - model Mistral. Domyślny `mistral-small-latest`.
 - **anthropic_api_key** - klucz z https://console.anthropic.com (płatny za użycie).

@@ -17,9 +17,23 @@ export function productWords(text: string): string[] {
     .filter((w) => w && !FILLER.has(w) && !UNITS.has(w) && !/^\d/.test(w) && !/^x\d+$/.test(w));
 }
 
+// Inne produkty, które różnią się od podstawowego tylko końcówką: "cukierki" to nie "cukier", "oliwki"
+// to nie "oliwa". Ta sama lista jest na serwerze (services/ingredients.py: _OTHER_PRODUCTS).
+const OTHER_PRODUCTS = [
+  ["cukierk", "cukierek"], ["oliwk", "oliwek"], ["olejek", "olejk"], ["kaszank", "kaszanek"],
+  ["kaszk", "kaszek"], ["fasolk", "fasolek"], ["smietank", "smietanek"], ["salatk", "salatek"],
+  ["ciastk", "ciastek"], ["czekoladk", "czekoladek"], ["herbatnik"], ["makaronik"],
+  ["pasztecik"],
+];
+
+function otherProduct(word: string): number {
+  return OTHER_PRODUCTS.findIndex((starts) => starts.some((start) => word.startsWith(start)));
+}
+
 // Ten sam wyraz w innej formie: "pomidor" i "pomidory", "piersi" i "pierś"
 function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
+  if (otherProduct(a) !== otherProduct(b)) return false;
   let common = 0;
   while (common < Math.min(a.length, b.length) && a[common] === b[common]) common++;
   return common >= 4 && common >= Math.min(a.length, b.length) - 1 && Math.max(a.length, b.length) - common <= 3;

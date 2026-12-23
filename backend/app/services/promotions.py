@@ -45,7 +45,9 @@ STORE_NAMES = {
 }
 
 # Gazetki bez jedzenia i chemii - nie warto ich czytać (sprawdzamy w tytule i adresie, bez ogonków)
-SKIP_WORDS = ("zabaw", "alkohol", "home", "dom-i-ogrod", "ubrani", "odziez", "moda", "toast", "elektronik")
+SKIP_WORDS = ("zabaw", "alkohol", "home", "dom-i-ogrod", "ubrani", "odziez", "moda", "modow", "toast", "elektronik",
+              "non food", "prezentow", "dzieciecych marzen", "plakat informacyjny", "barek", "bols", "zubrowk",
+              "carlo rossi", "becherovk")
 
 LIDL_LIST = "https://www.lidl.pl/c/nasze-gazetki/s10008614"
 LIDL_FLYER = "https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier={slug}&region_id=0&region_code=0"
@@ -101,9 +103,15 @@ def _parse_date(value: str | None) -> date | None:
         return None
 
 
-# "02.11-07.11", "02.11.2026 - 07.11.2026", "od 02.11"
-_RANGE = re.compile(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\s*[-–]\s*(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?")
-_FROM = re.compile(r"\bod\s+(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?")
+_DM = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?!\d|\s*zł)"
+# Przed datą bywa dzień tygodnia: "od czwartku 17.12 do środy 23.12"
+_OD, _DO = (rf"\b{word}\s+(?:[^\W\d_]+\s+)?{_DM}" for word in ("od", "do"))
+# "02.11-07.11", "02.11.2026 - 07.11.2026"; podgląd (?=...), żeby w "od 12.12 - 12.12-02.01"
+# znaleźć też drugi zakres (pierwszy to data z nazwy gazetki sklejona z początkiem ważności)
+_RANGE = re.compile(rf"(?<![\d.])(?={_DM}\s*[-–]\s*{_DM})")
+_FROM_TO = re.compile(rf"{_OD}\s+{_DO}", re.IGNORECASE)
+_FROM = re.compile(_OD, re.IGNORECASE)
+_TO = re.compile(_DO, re.IGNORECASE)
 
 
 def _day(day: str, month: str, year: str | None, today: date) -> date | None:
@@ -122,9 +130,12 @@ def _day(day: str, month: str, year: str | None, today: date) -> date | None:
 
 
 def parse_dates(text: str, today: date | None = None) -> tuple[date | None, date | None]:
-    """Daty obowiązywania z tytułu gazetki, np. 'Od poniedziałku - 02.11-07.11'."""
+    """Daty obowiązywania z tytułu gazetki, np. 'Od poniedziałku - 02.11-07.11' albo
+    'Gazetka Tygodnia od czwartku 17.12 do środy 23.12'."""
     today = today or date.today()
-    if match := _RANGE.search(text):
+    # Własne daty Blixa stoją na końcu, wcześniejsze mogą być częścią nazwy gazetki
+    if matches_ := [*_RANGE.finditer(text)] or [*_FROM_TO.finditer(text)]:
+        match = matches_[-1]
         d1, m1, y1, d2, m2, y2 = match.groups()
         start, end = _day(d1, m1, y1, today), _day(d2, m2, y2, today)
         if start and end and end < start:
@@ -132,7 +143,25 @@ def parse_dates(text: str, today: date | None = None) -> tuple[date | None, date
         return start, end
     if match := _FROM.search(text):
         return _day(*match.groups(), today), None
+    if match := _TO.search(text):
+        return None, _day(*match.groups(), today)
     return None, None
+
+
+# "Kaufland - gazetka promocyjna Mocny Start od poniedziałku 21.12 do środy 23.12"
+_TITLE_START = re.compile(r"^.*?\s[-–]\s*gazetka promocyjna\s+", re.IGNORECASE)
+_TITLE_DATES = re.compile(rf"(?:\s+{_OD})?(?:\s+{_DO})?\s*$|\s*[-–]?\s*{_DM}\s*[-–]\s*{_DM}\s*$", re.IGNORECASE)
+
+
+def leaflet_name(title: str) -> str:
+    """Sama nazwa gazetki, bez sklepu i dat: "Mocny Start", "Od wtorku", "Katalog dziecięcych marzeń"."""
+    return _TITLE_DATES.sub("", _TITLE_START.sub("", title.strip()), count=1).strip()
+
+
+# Gazetka bez daty końca obowiązuje najwyżej tyle dni od początku (albo od pobrania, gdy nie ma żadnej daty)
+DEFAULT_DAYS = 14
+# Tyle dni po końcu pamiętamy, że gazetkę już czytaliśmy - Blix pokazuje jeszcze zakończone
+REMEMBER_DAYS = 30
 
 
 # --- Lidl ---
@@ -291,13 +320,38 @@ def _read(leaflet: Leaflet) -> list[ai.AiPromotion]:
         title, leaflet.text = blix_text(html)
         start, end = parse_dates(title)
         leaflet.valid_from, leaflet.valid_to = start or leaflet.valid_from, end or leaflet.valid_to
-    if not leaflet.text.strip() or _expired(leaflet, date.today()):
+    if not leaflet.text.strip() or expired(leaflet, date.today()):
         return []
     return ai.promotions_from_text(leaflet.store, leaflet.title, leaflet.text)
 
 
-def _expired(leaflet: Leaflet | PromoLeaflet, today: date) -> bool:
-    return leaflet.valid_to is not None and leaflet.valid_to < today
+def last_day(leaflet: Leaflet | PromoLeaflet) -> date | None:
+    """Ostatni dzień gazetki; bez daty końca - DEFAULT_DAYS od początku. None = nic o niej nie wiemy."""
+    if leaflet.valid_to is not None:
+        return leaflet.valid_to
+    start = leaflet.valid_from
+    if start is None and isinstance(leaflet, PromoLeaflet):
+        start = leaflet.fetched_at.date()
+    return start + timedelta(days=DEFAULT_DAYS) if start is not None else None
+
+
+def expired(leaflet: Leaflet | PromoLeaflet, today: date) -> bool:
+    end = last_day(leaflet)
+    return end is not None and end < today
+
+
+def _forget_old(db: Session, today: date) -> None:
+    """Kasuje promocje zakończonych gazetek. Sam wpis zostaje na REMEMBER_DAYS: bez niego gazetka,
+    którą sklep wciąż pokazuje, byłaby pobierana od nowa przy każdym sprawdzeniu."""
+    for old in db.query(PromoLeaflet):
+        if not expired(old, today - timedelta(days=1)):
+            continue
+        delete_crops(old)
+        if expired(old, today - timedelta(days=REMEMBER_DAYS)):
+            db.delete(old)
+        else:
+            old.promotions = []
+    db.commit()
 
 
 def clean_name(name: str) -> str:
@@ -457,11 +511,7 @@ def refresh() -> None:
     try:
         today = date.today()
         with SessionLocal() as db:
-            # Stare gazetki i ich promocje nie są już potrzebne
-            for old in db.query(PromoLeaflet).filter(PromoLeaflet.valid_to < today - timedelta(days=1)):
-                delete_crops(old)
-                db.delete(old)
-            db.commit()
+            _forget_old(db, today)
             done = {row.url for row in db.query(PromoLeaflet).filter_by(status="done", parser=PARSER_VERSION)}
             queues = []
             for store in configured_stores():
@@ -473,8 +523,9 @@ def refresh() -> None:
                     log.warning("Gazetki %s: %s", name, exc)
                     errors.append(f"{name}: {exc}")
                     continue
-                new = [lf for lf in leaflets if lf.url not in done and not _expired(lf, today)
+                new = [lf for lf in leaflets if lf.url not in done and not expired(lf, today)
                        and not _skip(lf.title, lf.url)]
+                new.sort(key=lambda lf: not is_main(lf.title))  # główne najpierw - limit nie może ich uciąć
                 queues.append(new[:MAX_NEW_LEAFLETS])
             # Na zmianę ze wszystkich sieci, żeby jedna z wieloma gazetkami nie blokowała reszty
             order = [lf for group in itertools.zip_longest(*queues) for lf in group if lf is not None]
@@ -504,8 +555,14 @@ def refresh() -> None:
 PAGES_PER_NIGHT = 150
 # Godziny, w których czytamy strony (czas serwera)
 NIGHT_HOURS = range(1, 6)
-# Główne gazetki tygodnia - tylko je czytamy stronami (bez ogonków, jak zwraca fold)
-MAIN_WORDS = ("od poniedzialku", "od czwartku", "oferta tygodnia", "gazetka tygodnia", "aktualna gazetka")
+# Główne gazetki tygodnia - tylko je czytamy stronami. Wzorzec dla samej nazwy (leaflet_name, bez ogonków):
+# w całym tytule "od czwartku" stoi dziś przy dacie każdej gazetki, także z zabawkami.
+_MAIN_NAME = re.compile(r"od (?:poniedzialku|wtorku|srody|czwartku|piatku|soboty|niedzieli)\b|gazetka\b|mocny start\b"
+                        r"|.*\b(?:oferta tygodnia|gazetka tygodnia|aktualna gazetka)\b")
+
+
+def is_main(title: str) -> bool:
+    return not _skip(title, "") and _MAIN_NAME.match(fold(leaflet_name(title))) is not None
 
 
 def blix_page_images(html: str, leaflet_id: str) -> list[str]:
@@ -551,7 +608,7 @@ def _page_images(leaflet: PromoLeaflet, want: int) -> list[str]:
 def _main_leaflets(db: Session, today: date) -> list[list[PromoLeaflet]]:
     """Główne gazetki tygodnia z Blixa, pogrupowane na sieci (Lidl ma ceny w tekście)."""
     rows = [lf for lf in db.query(PromoLeaflet).filter_by(status="done")
-            if "blix.pl" in lf.url and not _expired(lf, today) and any(w in fold(lf.title) for w in MAIN_WORDS)]
+            if "blix.pl" in lf.url and not expired(lf, today) and is_main(lf.title)]
     stores: dict[str, list[PromoLeaflet]] = {}
     for row in sorted(rows, key=lambda lf: lf.valid_from or today):
         stores.setdefault(row.store, []).append(row)
@@ -683,6 +740,8 @@ def current(db: Session) -> list[Promotion]:
         .filter((PromoLeaflet.valid_to.is_(None)) | (PromoLeaflet.valid_to >= today))
         .all()
     )
+    # Bez daty końca promocja nie może wisieć bez końca (patrz last_day)
+    rows = [p for p in rows if not expired(p.leaflet, today)]
     # Zaślepki "0,01 zł" zapisane przed 0.18.1 też pomijamy
     rows = [p for p in rows if real_price(p.price)]
     return sorted(rows, key=lambda p: (p.leaflet.store, p.ingredient, p.price))
