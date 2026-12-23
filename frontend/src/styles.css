@@ -1044,6 +1044,22 @@ span.drag-handle:not(.step-number) {
   line-height: 1;
 }
 
+/* Strzałki tygodnia w nagłówku: znak jest wąski, więc pole pod palec 44 x 44 px sięga do brzegu ekranu.
+   Ujemne marginesy: nagłówek i tytuł zostają tam, gdzie były. */
+.topbar > .week-arrow {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -4px -8px -4px -16px;
+  padding: 0;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.topbar > h1 + .week-arrow {
+  margin: -4px -16px -4px -8px;
+}
+
 .plan-day.past {
   opacity: 0.75;
 }
@@ -1550,14 +1566,20 @@ body:has(.cooking):has(.timers) .toast {
   bottom: calc(env(safe-area-inset-bottom) + 96px + 68px * var(--timer-count, 1));
 }
 
-/* "Cofnij" w komunikacie po usunięciu */
+/* "Cofnij" w komunikacie po usunięciu: kolor tekstu komunikatu (czytelny w każdym motywie) i pole
+   44 px pod palec, wsunięte w marginesy pastylki, żeby nie urosła */
 .toast-undo {
   flex: none;
-  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -16px -10px -8px;
+  padding: 0 16px 0 8px;
   border: 0;
   background: none;
-  color: var(--accent-strong);
+  color: inherit;
   font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Panel od dołu: tytuł, wiersze do wyboru (np. dni planu) i kafelek "Usuń" */
@@ -3283,6 +3305,8 @@ button.settings-row {
   padding: 0;
   max-height: 55vh;
   overflow-y: auto;
+  /* Na końcu listy palec nie przewija strony pod panelem */
+  overscroll-behavior: contain;
 }
 
 .receipt-list li {

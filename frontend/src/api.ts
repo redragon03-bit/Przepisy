@@ -47,8 +47,10 @@ export type UsageStats = Api.UsageStats;
 export type AccountStats = Api.AccountStats;
 
 export interface ChatMessage extends Api.ChatMessage {
-  // Tylko w odpowiedziach asystenta, na ekranie: polecane przepisy z bazy (serwerowi ich nie odsyłamy)
+  // Tylko w odpowiedziach asystenta, na ekranie (serwerowi ich nie odsyłamy):
+  // polecane przepisy z bazy i numer, pod którym zapisał się przepis wymyślony w tej wiadomości
   recipes?: RecipeSummary[];
+  savedId?: number;
 }
 
 export class ApiError extends Error {

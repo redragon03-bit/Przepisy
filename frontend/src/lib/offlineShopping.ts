@@ -1,9 +1,12 @@
+import { useSyncExternalStore } from "react";
 import { api, ApiError, ShoppingItem } from "../api";
 
 // Lista zakupów działa też bez internetu (sklep bez zasięgu):
 // - ostatnią listę trzymamy w pamięci telefonu i pokazujemy od razu,
 // - każdą zmianę najpierw zapisujemy w kolejce, a potem wysyłamy na serwer;
 //   bez połączenia zmiany czekają w kolejce i idą, gdy internet wróci.
+// Bieżąca lista żyje tutaj, poza ekranem Zakupy. "Cofnij" i odpowiedzi serwera przychodzą po
+// kilku sekundach i muszą zmieniać ją taką, jaka jest wtedy, a nie kopię z chwili stuknięcia.
 const ITEMS_KEY = "shopping-items";
 const QUEUE_KEY = "shopping-queue";
 
@@ -30,20 +33,58 @@ function store(key: string, value: unknown) {
   }
 }
 
-export const cachedItems = () => load<ShoppingItem[] | null>(ITEMS_KEY, null);
-export const cacheItems = (items: ShoppingItem[]) => store(ITEMS_KEY, items);
-export const pendingChanges = () => load<Change[]>(QUEUE_KEY, []);
-
-export function queueChange(change: Change) {
-  store(QUEUE_KEY, [...pendingChanges(), change]);
-}
-
-let flushing: Promise<boolean> | null = null;
 // Numery nadane przez serwer pozycjom dodanym bez internetu (ujemny numer tymczasowy -> prawdziwy)
 const realIds = new Map<number, number>();
 // Dopisane, które serwer połączył z pozycją już będącą na liście (ten sam tekst). Usunięcie
 // takiej kopii nie może skasować tamtej pozycji.
 const mergedIds = new Set<number>();
+
+let items = load<ShoppingItem[] | null>(ITEMS_KEY, null);
+// Numery pozycji usuniętych przed chwilą: nie widać ich, ale do końca "Cofnij" zostają na liście
+let hidden: number[] = [];
+let visible = items;
+const listeners = new Set<() => void>();
+
+function update(list: ShoppingItem[] | null, hiddenIds: number[]) {
+  if (list !== items) store(ITEMS_KEY, list);
+  items = list;
+  hidden = hiddenIds;
+  visible = items && items.filter((i) => !hidden.some((id) => isItem(i, id)));
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+// Lista do pokazania; null = telefon jeszcze jej nie zna
+export const currentItems = () => visible;
+export const useShoppingItems = () => useSyncExternalStore(subscribe, currentItems);
+
+export const hideItems = (ids: number[]) => update(items, [...hidden, ...ids]);
+export const unhideItems = (ids: number[]) => update(items, hidden.filter((id) => !ids.includes(id)));
+
+const pendingChanges = () => load<Change[]>(QUEUE_KEY, []);
+// Zmiany zrobione od otwarcia aplikacji, po kolei
+const made: Change[] = [];
+
+// Zmiana od razu na liście i w kolejce do wysłania (sendChanges)
+export function makeChange(change: Change) {
+  made.push(change);
+  store(QUEUE_KEY, [...pendingChanges(), change]);
+  update(applyChange(items ?? [], change), hidden);
+}
+
+// Lista z serwera. Zmiany zrobione, odkąd o nią zapytaliśmy, nakładamy jeszcze raz - także te już
+// wysłane, bo serwer mógł ułożyć odpowiedź, zanim do niego doszły (haczyk znikał na chwilę)
+export async function loadItems(ask: () => Promise<ShoppingItem[]>) {
+  const before = made.length;
+  const fresh = await ask();
+  update(made.slice(before).reduce(applyChange, fresh), hidden);
+}
+
+let flushing: Promise<boolean> | null = null;
 
 // Wysyła zmiany z kolejki po kolei. Zwraca false, gdy nie ma połączenia (reszta czeka).
 export function sendChanges(): Promise<boolean> {
@@ -57,7 +98,7 @@ export function sendChanges(): Promise<boolean> {
 async function send(): Promise<boolean> {
   // Kolejkę czytamy na nowo przy każdej zmianie - w trakcie wysyłania mogą dojść kolejne
   // Pozycje, które serwer już miał - po nich poznajemy połączenie z istniejącą
-  const known = new Set((cachedItems() ?? []).filter((i) => i.id > 0).map((i) => i.id));
+  const known = new Set((items ?? []).filter((i) => i.id > 0).map((i) => i.id));
   for (let change = pendingChanges()[0]; change; change = pendingChanges()[0]) {
     try {
       if (change.op === "add") {
@@ -86,19 +127,24 @@ async function send(): Promise<boolean> {
   return true;
 }
 
-// Zmiana zastosowana od razu na ekranie (zanim dotrze do serwera)
-export function applyChange(items: ShoppingItem[], change: Change): ShoppingItem[] {
+// Pozycja o tym numerze. Dopisana przed chwilą ma na ekranie numer tymczasowy, a w liście z serwera prawdziwy.
+function isItem(item: ShoppingItem, id: number): boolean {
+  return item.id === id || item.id === realIds.get(id);
+}
+
+function applyChange(list: ShoppingItem[], change: Change): ShoppingItem[] {
   switch (change.op) {
     case "add":
-      return [...items, { id: change.id, text: change.text, recipes: "", checked: false, aisle: "Inne", aisle_order: 99, in_ha: false, promo: "", promos: [] }];
+      if (list.some((i) => isItem(i, change.id))) return list;
+      return [...list, { id: change.id, text: change.text, recipes: "", checked: false, aisle: "Inne", aisle_order: 99, in_ha: false, promo: "", promos: [] }];
     case "check":
-      return items.map((i) => (i.id === change.id ? { ...i, checked: change.checked } : i));
+      return list.map((i) => (isItem(i, change.id) ? { ...i, checked: change.checked } : i));
     case "rename":
       // Promocje i dział dobierze serwer od nowa (po odświeżeniu listy)
-      return items.map((i) => (i.id === change.id ? { ...i, text: change.text, promo: "", promos: [] } : i));
+      return list.map((i) => (isItem(i, change.id) ? { ...i, text: change.text, promo: "", promos: [] } : i));
     case "delete":
-      return items.filter((i) => i.id !== change.id);
+      return list.filter((i) => (mergedIds.has(change.id) ? i.id !== change.id : !isItem(i, change.id)));
     case "clear":
-      return change.onlyChecked ? items.filter((i) => !i.checked) : [];
+      return change.onlyChecked ? list.filter((i) => !i.checked) : [];
   }
 }

@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.33.1
+
+- Zakupy: usunięte, odhaczone i dopisane pozycje nie giną ani nie wracają, także bez zasięgu i gdy dopiszesz coś z przepisu zaraz po „Wyczyść listę”. „Cofnij” jest czytelne w każdym motywie, a długą listę z paragonu da się przewinąć palcem.
+- Bez internetu widać plan tygodnia, a logowanie i wylogowanie mówią wprost, że brakuje połączenia.
+- Czat nie zapisuje tego samego przepisu drugi raz, „Ugotowane!” pamięta odznaczone produkty, a „Przelicz na formę” ma pełną szerokość.
+
 ## 0.33.0
 
 - Po „Ugotowane!” produkty z „W domu” użyte w przepisie są zaznaczone do usunięcia (lista do rozwinięcia, z „Cofnij”). W Zakupach można dopisać kilka pozycji naraz: „mleko, chleb, masło” albo wklejone w liniach.

@@ -1,5 +1,16 @@
 import { isoDay } from "../api";
 
+// Poniedziałek tygodnia, w którym jest `date`
+export function mondayOf(date: Date): Date {
+  return addDays(date, -((date.getDay() + 6) % 7));
+}
+
+export function addDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(date.getDate() + days);
+  return result;
+}
+
 // Najbliższe dni do zaplanowania posiłku: "Dziś", "Jutro", "sobota 25 paź"
 export function nextDays(count = 7): { day: string; label: string }[] {
   return Array.from({ length: count }, (_, i) => {

@@ -1,18 +1,30 @@
 import { useState } from "react";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 
-export default function LoginPage({ onLogin }: { onLogin: () => void }) {
+// Brak sieci i awaria serwera to nie złe hasło - bez tego można szukać winy w haśle, choć jest dobre
+function loginError(e: unknown): string {
+  const status = e instanceof ApiError ? e.status : 0;
+  if (status === 0) return "Brak połączenia. Sprawdź internet i to, czy Tailscale jest włączony.";
+  // 500 bez opisu z serwera; złe hasło (401), za dużo prób (429) i aktualizacja dodatku (502-504) mają własny tekst
+  return status === 500 ? "Serwer zgłosił błąd (500). Spróbuj za chwilę." : (e as ApiError).message;
+}
+
+export default function LoginPage({ onLogin }: { onLogin: () => Promise<void> }) {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setBusy(true);
     try {
       await api.login(name, password);
-      onLogin();
+      await onLogin();
     } catch (err) {
-      setError(err instanceof Error && err.message.startsWith("Za dużo") ? err.message : "Zła nazwa albo hasło");
+      setError(loginError(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -35,7 +47,9 @@ export default function LoginPage({ onLogin }: { onLogin: () => void }) {
         autoComplete="current-password"
       />
       {error && <p className="error">{error}</p>}
-      <button className="primary">Zaloguj</button>
+      <button className="primary" disabled={busy}>
+        {busy ? "Loguję…" : "Zaloguj"}
+      </button>
     </form>
   );
 }

@@ -9,7 +9,7 @@ import { useRemembered } from "../lib/remember";
 import { forgetPantry } from "../lib/usePantry";
 import { itemsWord, splitItems } from "../lib/shopping";
 import { byProduct, findSame, sameProduct, sameText } from "../lib/similar";
-import { applyChange, cachedItems, cacheItems, Change, pendingChanges, queueChange, sendChanges } from "../lib/offlineShopping";
+import { Change, currentItems, hideItems, loadItems, makeChange, sendChanges, unhideItems, useShoppingItems } from "../lib/offlineShopping";
 import { useToast } from "../lib/toast";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import Loading from "../components/Loading";
@@ -27,7 +27,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
   const [pantryCount, setPantryCount] = useState<number | null>(null);
   const [pantryNames, setPantryNames] = useState<string[]>([]);
   const [receipts, setReceipts] = useRemembered<boolean>("receipts-enabled", false);
-  const [items, setItemsState] = useState<ShoppingItem[] | null>(cachedItems);
+  const items = useShoppingItems();
   const [text, setText] = useState("");
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,15 +35,10 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
   const [editing, setEditing] = useState<ShoppingItem | null>(null);
   // Gest (przytrzymanie, przesunięcie) użyty choć raz - podpowiedź już niepotrzebna
   const [gesturesKnown, setGesturesKnown] = useRemembered<boolean>("shopping-gestures-known", false);
-  const { toast, undoable, run } = useToast();
+  const { toast, undoable, run, commitNow } = useToast();
   const [showPromos] = usePromoBadges();
   // Tylko sklepy zaznaczone w Promocjach
   const [hiddenStores] = useHiddenPromoStores();
-
-  const setItems = (list: ShoppingItem[]) => {
-    setItemsState(list);
-    cacheItems(list);
-  };
 
   // Najpierw wysyłamy zmiany zrobione bez internetu, potem pobieramy świeżą listę (z HA, jeśli jest)
   const refresh = async () => {
@@ -51,9 +46,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
     setOffline(!sent);
     if (!sent) return;
     try {
-      const fresh = haEnabled ? await api.syncShopping().catch(() => api.listShopping()) : await api.listShopping();
-      // Zmiany zrobione w trakcie pobierania nakładamy jeszcze raz
-      setItems(pendingChanges().reduce(applyChange, fresh));
+      await loadItems(() => (haEnabled ? api.syncShopping().catch(() => api.listShopping()) : api.listShopping()));
     } catch {
       setOffline(true);
     }
@@ -89,9 +82,11 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
 
   // Każda zmiana: od razu na ekranie i w kolejce, potem na serwer
   // `send` false: tylko do kolejki (kilka pozycji naraz wysyłamy i odświeżamy raz, na końcu)
-  const change = (c: Change, list = items ?? [], send = true) => {
-    setItems(applyChange(list, c));
-    queueChange(c);
+  const change = (c: Change, send = true) => {
+    // Usunięcie czekające na "Cofnij" idzie przed tą zmianą. Inaczej "Wyczyść listę" zabrałoby
+    // po chwili także to, co zdążysz dopisać.
+    commitNow();
+    makeChange(c);
     if (send) sendQueued(c.op);
   };
 
@@ -107,21 +102,14 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
       // Serwer porządkuje też powtórzenia (dopisane znika z "Kupione", odznaczone łączy się z taką samą)
       if (sent && (op === "add" || op === "rename")) refresh();
       // Po odhaczeniu sama lista (bez pytania HA przy każdym stuknięciu w sklepie)
-      if (sent && op === "check") {
-        api
-          .listShopping()
-          .then((fresh) => setItems(pendingChanges().reduce(applyChange, fresh)))
-          .catch(() => undefined);
-      }
+      if (sent && op === "check") loadItems(api.listShopping).catch(() => undefined);
     });
   };
 
   // Odhaczone = kupione, trafia do spiżarni. "Cofnij" odznacza (i zabiera ze spiżarni).
   const check = (item: ShoppingItem) => {
     change({ op: "check", id: item.id, checked: !item.checked });
-    if (!item.checked) {
-      undoable(`Kupione: ${item.text}`, () => undefined, () => change({ op: "check", id: item.id, checked: false }, applyChange(items ?? [], { op: "check", id: item.id, checked: true })));
-    }
+    if (!item.checked) undoable(`Kupione: ${item.text}`, null, () => change({ op: "check", id: item.id, checked: false }));
   };
 
   // Kilka pozycji naraz ("mleko, chleb, masło" albo wklejone w liniach)
@@ -142,14 +130,14 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
 
   // Każda pozycja osobno: nowa trafia na listę, kupiona wraca, a ta, która już jest, się nie dubluje
   const addMany = () => {
-    let list = items ?? [];
     let added = 0;
     const skipped: string[] = [];
     // Tymczasowe ujemne numery: każda pozycja inny, także w tej samej milisekundzie,
     // i bez zderzenia z -Date.now() z pojedynczego dodawania
     const stamp = Date.now() * 100;
     parts.forEach((part, i) => {
-      const twin = findSame(part, list, (item) => item.text);
+      // Lista razem z pozycjami dodanymi przed chwilą w tej pętli
+      const twin = findSame(part, currentItems() ?? [], (item) => item.text);
       let c: Change;
       if (!twin) {
         c = { op: "add", id: -(stamp + i), text: part };
@@ -161,8 +149,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
         skipped.push(twin.text);
         return;
       }
-      change(c, list, false);
-      list = applyChange(list, c);
+      change(c, false);
     });
     setText("");
     if (added) sendQueued("add");
@@ -198,26 +185,22 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
   // Zostaje pozycja z przepisu (ma ilość i nazwę składnika), a jak obie są dopisane - starsza
   const mergeTwins = ([first, second]: ShoppingItem[]) => {
     const [keep, drop] = second.recipes && !first.recipes ? [second, first] : [first, second];
-    removeLater(`Połączono: zostaje „${keep.text}”`, [drop], [{ op: "delete", id: drop.id }]);
+    removeLater(`Połączono: zostaje „${keep.text}”`, [drop], { op: "delete", id: drop.id });
   };
 
   // Usunięcie z "Cofnij": pozycja znika od razu, a naprawdę usuwamy ją po kilku sekundach
-  const removeLater = (message: string, hidden: ShoppingItem[], commit: Change[]) => {
-    const before = items ?? [];
-    setItemsState(before.filter((i) => !hidden.includes(i)));
+  const removeLater = (message: string, removed: ShoppingItem[], c: Change) => {
+    const ids = removed.map((i) => i.id);
     undoable(
       message,
       () => {
-        let list = before;
-        for (const c of commit) {
-          list = applyChange(list, c);
-          queueChange(c);
-        }
-        setItems(list);
+        makeChange(c);
+        unhideItems(ids);
         return sendChanges().then((sent) => setOffline(!sent));
       },
-      () => setItemsState(before),
+      () => unhideItems(ids),
     );
+    hideItems(ids);
   };
 
   const sendToHa = async () => {
@@ -284,7 +267,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
       }}
       onDelete={() => {
         setGesturesKnown(true);
-        removeLater(`Usunięto „${item.text}”`, [item], [{ op: "delete", id: item.id }]);
+        removeLater(`Usunięto „${item.text}”`, [item], { op: "delete", id: item.id });
       }}
     >
       <span className="check" aria-hidden="true" />
@@ -384,7 +367,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
             <>
               <div className="aisle-row">
                 <h2 className="aisle">Kupione - już w domu</h2>
-                <button type="button" className="link small" onClick={() => removeLater("Usunięto kupione z listy (zostają w „W domu”)", done, [{ op: "clear", onlyChecked: true }])}>
+                <button type="button" className="link small" onClick={() => removeLater("Usunięto kupione z listy (zostają w „W domu”)", done, { op: "clear", onlyChecked: true })}>
                   Usuń kupione
                 </button>
               </div>
@@ -400,7 +383,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
           {!gesturesKnown && items.length <= 5 && <p className="muted small center gesture-hint">Przytrzymaj, aby zmienić; przesuń w lewo, aby usunąć.</p>}
           {/* Jedyna rzadka akcja listy - na dole, bez chowania pod "⋯" (z Cofnij) */}
           <p className="center">
-            <button type="button" className="link small danger" onClick={() => removeLater("Wyczyszczono listę", items, [{ op: "clear", onlyChecked: false }])}>
+            <button type="button" className="link small danger" onClick={() => removeLater("Wyczyszczono listę", items, { op: "clear", onlyChecked: false })}>
               Wyczyść listę
             </button>
           </p>

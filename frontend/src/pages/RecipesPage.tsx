@@ -132,6 +132,16 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
   const [recipes, setRecipes] = useState<RecipeSummary[] | null>(cache?.recipes ?? stored);
   const [images, setImages] = useState<ImageSearchProgress | null>(null);
 
+  // Przy wolnej sieci odpowiedź na poprzednie słowo potrafi przyjść po wynikach bieżącego -
+  // pokazujemy tylko listę dla filtrów, które są teraz na ekranie
+  const filters = JSON.stringify([q, ingredients, category, favorites]);
+  const currentFilters = useRef(filters);
+  currentFilters.current = filters;
+  const loadRecipes = async () => {
+    const list = await listRecipes(q, ingredients, category, favorites);
+    if (filters === currentFilters.current) setRecipes(list);
+  };
+
   useEffect(() => {
     api.imageSearchStatus().then(setImages);
   }, []);
@@ -191,10 +201,11 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
       setImages(status);
       if (status.found !== found.current || !status.running) {
         found.current = status.found;
-        listRecipes(q, ingredients, category, favorites).then(setRecipes);
+        loadRecipes();
       }
     }, 3000);
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [images?.running, q, ingredients, category, favorites]);
 
   const loadCategories = () =>
@@ -210,14 +221,13 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
   }, []);
 
   const { pull, refreshing, ready } = usePullToRefresh(() =>
-    Promise.all([listRecipes(q, ingredients, category, favorites).then(setRecipes), loadCategories(), api.imageSearchStatus().then(setImages)]),
+    Promise.all([loadRecipes(), loadCategories(), api.imageSearchStatus().then(setImages)]),
   );
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      listRecipes(q, ingredients, category, favorites).then(setRecipes);
-    }, 250);
+    const timer = setTimeout(loadRecipes, 250);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, ingredients, category, favorites]);
 
   // Pokazujemy tylko kategorie, które mają przepisy (plus aktualnie wybraną)

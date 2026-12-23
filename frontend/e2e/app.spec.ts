@@ -1,4 +1,4 @@
-import { APIRequestContext, expect, Page, request, Route, test } from "@playwright/test";
+import { APIRequestContext, expect, Locator, Page, request, Route, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 // Główne ścieżki aplikacji na ekranie telefonu. Dane tworzymy przez API (szybciej niż klikając).
@@ -37,6 +37,20 @@ async function offlineData(page: Page, key: string, remove = false): Promise<str
       }),
     [key, remove] as const,
   );
+}
+
+// Teksty listy zakupów na serwerze
+async function shoppingTexts(): Promise<string[]> {
+  return ((await (await server.get("/api/shopping")).json()) as { text: string }[]).map((i) => i.text).sort();
+}
+
+// Lista zakupów z podanych pozycji, otwarta na telefonie
+async function openShopping(page: Page, texts: string[]) {
+  await server.post("/api/shopping/clear", { params: { only_checked: "false" } });
+  for (const text of texts) await server.post("/api/shopping", { data: { text } });
+  await login(page);
+  await page.getByRole("link", { name: "Zakupy" }).click();
+  await expect(page.locator(".swipe-row")).toHaveCount(texts.length);
 }
 
 async function login(page: Page) {
@@ -82,6 +96,32 @@ test("szukanie bez ogonków i powrót do listy z zachowanym filtrem", async ({ p
   await page.getByPlaceholder("Szukaj w przepisach…").fill("pokroj");
   await expect(page.locator(".grid .card")).toHaveCount(1);
   await expect(page.locator(".grid .card")).toContainText("Sałatka grecka");
+});
+
+test("szukanie: spóźniona odpowiedź na poprzednie słowo nie podmienia wyników", async ({ page }) => {
+  await login(page);
+  const search = page.getByPlaceholder("Szukaj w przepisach…");
+  // Wolna sieć: odpowiedź na „feta” przychodzi dopiero po wynikach dla „żurek”
+  let release = () => {};
+  const late = new Promise<void>((resolve) => (release = resolve));
+  let answered = false;
+  await page.route(/\/api\/recipes\?q=feta/, async (route) => {
+    const response = await route.fetch();
+    await late;
+    await route.fulfill({ response });
+    answered = true;
+  });
+  const asked = page.waitForRequest(/\/api\/recipes\?q=feta/);
+  await search.fill("feta");
+  await asked;
+  await search.fill("żurek");
+  await expect(page.locator(".grid .card")).toHaveCount(1);
+  await expect(page.locator(".grid .card")).toContainText("Żurek śląski");
+  release();
+  await expect.poll(() => answered).toBe(true);
+  await page.waitForTimeout(300);
+  await expect(page.locator(".grid .card")).toHaveCount(1);
+  await expect(page.locator(".grid .card")).toContainText("Żurek śląski");
 });
 
 test("przewodnik „Jak używać” pod „Więcej”", async ({ page }) => {
@@ -264,6 +304,93 @@ test("lista zakupów działa bez internetu", async ({ page, context }) => {
   await expect
     .poll(async () => ((await (await server.get("/api/shopping")).json()) as { text: string }[]).map((i) => i.text))
     .toContain("masło");
+});
+
+test("lista zakupów: odhaczenie zaraz po usunięciu innej pozycji nie znika", async ({ page, context }) => {
+  await openShopping(page, ["chleb", "masło", "ser"]);
+  const row = (text: string) => page.locator(".swipe-row", { hasText: text });
+  await context.setOffline(true);
+  await swipeAway(page, row("chleb"));
+  await expect(row("chleb")).toHaveCount(0);
+  await row("masło").click();
+  await expect(page.getByText("Kupione: masło")).toBeVisible();
+  await expect(row("masło")).toHaveClass(/done/);
+  await expect(row("chleb")).toHaveCount(0);
+  // „Cofnij” dotyczy tylko odhaczenia
+  await page.getByRole("button", { name: "Cofnij" }).click();
+  await expect(row("masło")).not.toHaveClass(/done/);
+  await expect(row("chleb")).toHaveCount(0);
+  await row("ser").click();
+  await context.setOffline(false);
+  await expect.poll(shoppingTexts).toEqual(["masło", "ser"]);
+  await expect(row("ser")).toHaveClass(/done/);
+});
+
+test("lista zakupów: dopisane zaraz po usunięciu zostaje na liście", async ({ page }) => {
+  await page.clock.install();
+  await openShopping(page, ["chleb", "masło"]);
+  const row = (text: string) => page.locator(".swipe-row", { hasText: text });
+  const add = async (text: string) => {
+    await page.getByPlaceholder("Dopisz, np. papier do pieczenia").fill(text);
+    await page.getByRole("button", { name: "Dodaj", exact: true }).click();
+  };
+  // Usunięte przez pomyłkę i dopisane jeszcze raz
+  await swipeAway(page, row("chleb"));
+  await expect(row("chleb")).toHaveCount(0);
+  await add("chleb");
+  await page.clock.fastForward(6_000);
+  await expect.poll(shoppingTexts).toEqual(["chleb", "masło"]);
+  await expect(row("chleb")).toBeVisible();
+  // Nowa lista zaczęta zaraz po wyczyszczeniu starej
+  await page.getByRole("button", { name: "Wyczyść listę" }).click();
+  await expect(page.locator(".swipe-row")).toHaveCount(0);
+  await add("mleko");
+  await page.clock.fastForward(6_000);
+  await expect.poll(shoppingTexts).toEqual(["mleko"]);
+  await expect(row("mleko")).toBeVisible();
+});
+
+test("lista zakupów: usunięta pozycja nie wraca przy odświeżeniu, dopóki można ją cofnąć", async ({ page }) => {
+  await openShopping(page, ["chleb", "masło"]);
+  const row = (text: string) => page.locator(".swipe-row", { hasText: text });
+  await swipeAway(page, row("chleb"));
+  await expect(row("chleb")).toHaveCount(0);
+  // Powrót internetu odświeża listę z serwera (chleb jeszcze tam jest)
+  const fresh = page.waitForResponse((r) => r.url().endsWith("/api/shopping") && r.request().method() === "GET");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await fresh;
+  await page.waitForTimeout(200);
+  expect(await page.locator(".item-text").allInnerTexts()).toEqual(["masło"]);
+  await page.getByRole("button", { name: "Cofnij" }).click();
+  await expect(row("chleb")).toBeVisible();
+  expect(await shoppingTexts()).toEqual(["chleb", "masło"]);
+});
+
+test("„Cofnij”: następny komunikat nie gubi usunięcia, napis jest czytelny", async ({ page }) => {
+  await openShopping(page, ["chleb", "masło"]);
+  await swipeAway(page, page.locator(".swipe-row", { hasText: "masło" }));
+  const undo = page.getByRole("button", { name: "Cofnij" });
+  // Kontrast napisu na pastylce (WCAG: co najmniej 4,5:1) i pole pod palec 44 px
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const ratio = await undo.evaluate((button) => {
+      const light = (color: string) => {
+        const [r, g, b] = color.match(/[\d.]+/g)!.map((v) => Number(v) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [a, b] = [light(getComputedStyle(button).color), light(getComputedStyle(button.closest(".toast")!).backgroundColor)].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
+    });
+    expect(ratio, colorScheme).toBeGreaterThanOrEqual(4.5);
+  }
+  const box = (await undo.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  // Zwykły komunikat w trakcie czekania na „Cofnij”
+  await page.getByPlaceholder("Dopisz, np. papier do pieczenia").fill("chleb");
+  await page.getByRole("button", { name: "Dodaj", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Już jest na liście: chleb");
+  await expect.poll(shoppingTexts, { timeout: 8_000 }).toEqual(["chleb"]);
 });
 
 test("edycja: Anuluj bez zmian nie pyta, wklejenie kilku linijek dodaje składniki", async ({ page }) => {
@@ -549,6 +676,66 @@ test("plan: tydzień od dziś, minione dni zwinięte, przepis dodaje się z pane
   const count = await pancakes.count();
   await pancakes.first().getByRole("button", { name: "Usuń z planu" }).click();
   await expect(pancakes).toHaveCount(count - 1);
+});
+
+// Pierwszy dzień tygodnia oddalonego o `weeks` od bieżącego, np. "2026-12-28"
+function mondayIn(weeks: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() - ((day.getDay() + 6) % 7) + 7 * weeks);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+}
+
+test("plan: bez internetu widać zapamiętane tygodnie i komunikat", async ({ page, context }) => {
+  const recipe = await addRecipe("Leczo z planu", ["2 papryki"], ["Duś 20 min."]);
+  await server.post("/api/plan", { data: { day: mondayIn(1), recipe_id: recipe.id } });
+  await server.post("/api/plan", { data: { day: mondayIn(2), recipe_id: recipe.id } });
+  await login(page);
+  // Bieżący i następny tydzień telefon pobiera sam po otwarciu aplikacji
+  await expect.poll(async () => (await offlineData(page, "screen-cache:plan-weeks")) ?? "").toContain("Leczo z planu");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Więcej" }).click();
+  await page.locator(".sheet-tile", { hasText: "Plan" }).click();
+  const next = page.getByRole("button", { name: "Następny tydzień" });
+  const notice = page.locator(".box.warning");
+  await expect(notice).toHaveText("Brak połączenia - to plan zapamiętany w telefonie.");
+  await next.click();
+  await expect(page.locator(".plan-day").first()).toContainText("Leczo z planu");
+  await expect(notice).toHaveText("Brak połączenia - to plan zapamiętany w telefonie.");
+  // Tygodnia, którego telefon nie zna, nie pokazujemy jako pustego bez słowa
+  await next.click();
+  await expect(notice).toHaveText("Brak połączenia - tego tygodnia nie ma w pamięci telefonu.");
+  await context.setOffline(false);
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator(".plan-day").first()).toContainText("Leczo z planu");
+});
+
+test("plan: spóźniona odpowiedź nie podmienia innego tygodnia, strzałki na szerokość palca", async ({ page }) => {
+  const recipe = await addRecipe("Risotto z planu", ["200 g ryżu"], ["Gotuj 20 min."]);
+  await server.post("/api/plan", { data: { day: mondayIn(4), recipe_id: recipe.id } });
+  await login(page);
+  await page.goto("/plan");
+  const next = page.getByRole("button", { name: "Następny tydzień" });
+  for (const arrow of [next, page.getByRole("button", { name: "Poprzedni tydzień" })]) {
+    const box = (await arrow.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  // Wolna sieć: tydzień 3 odpowiada dopiero, gdy na ekranie jest już tydzień 4
+  let release = () => {};
+  const late = new Promise<void>((resolve) => (release = resolve));
+  let answered = false;
+  await page.route(`**/api/plan?start=${mondayIn(3)}*`, async (route) => {
+    const response = await route.fetch();
+    await late;
+    await route.fulfill({ response });
+    answered = true;
+  });
+  for (let i = 0; i < 4; i++) await next.click();
+  await expect(page.locator(".plan-day").first()).toContainText("Risotto z planu");
+  release();
+  await expect.poll(() => answered).toBe(true);
+  await page.waitForTimeout(300);
+  await expect(page.locator(".plan-day").first()).toContainText("Risotto z planu");
 });
 
 test("promocje: lista ze sklepami, dodanie do zakupów i przepisy z promocji", async ({ page }) => {
@@ -1185,6 +1372,57 @@ test("paragon: włączony w Ustawieniach, AI odczytuje, poprawiasz nazwę i doda
   await page.screenshot({ path: "test-results/w-domu.png" });
 });
 
+test("paragon: długą listę przewija się palcem, panel zamyka się dopiero od jej początku", async ({ page }) => {
+  // Ekran aplikacji z ikony (bez pasków Safari): panel mieści się cały, przewija się tylko lista w środku
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/receipts/settings", (route) =>
+    route.fulfill({ json: { enabled: true, used_today: 0, daily_limit: 10, ai_enabled: true } }),
+  );
+  const items = Array.from({ length: 24 }, (_, i) => ({ raw: `PRODUKT ${i + 1}`, name: `produkt ${i + 1}`, amount: 1, unit: "szt.", food: true, days: null, known: true }));
+  await page.route("**/api/receipts", (route) => route.fulfill({ status: 202, json: { id: 8, status: "done", error: "", store: "Lidl", items } }));
+  await login(page);
+  await page.goto("/zakupy?widok=dom");
+  await page.locator('input[type="file"]').setInputFiles({ name: "paragon.jpg", mimeType: "image/jpeg", buffer: Buffer.from("jpeg") });
+  const sheet = page.getByRole("dialog");
+  const list = sheet.locator(".receipt-list");
+  await expect(list.locator("li")).toHaveCount(24);
+  const top = () => list.evaluate((el) => el.scrollTop);
+  // Panel dojechał na miejsce (wysuwa się przez chwilę)
+  await expect(sheet).toBeVisible();
+  await page.waitForTimeout(350);
+  const box = (await list.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const [high, low] = [box.y + 30, box.y + box.height - 30];
+  // Palec w górę: lista jedzie dalej
+  for (let i = 0; i < 8; i++) await touchDrag(page, { x, y: low }, high);
+  await expect(list.locator("li").last()).toBeInViewport();
+  const bottom = await top();
+  expect(bottom).toBeGreaterThan(500);
+  // Palec w dół: najpierw wraca lista, panel zostaje
+  await touchDrag(page, { x, y: high }, low);
+  await expect.poll(top).toBeLessThan(bottom - 100);
+  await expect(sheet).toHaveCSS("transform", "none");
+  await expect(sheet).toBeVisible();
+  // Od początku listy ten sam ruch zamyka panel, jak w innych panelach
+  await list.evaluate((el) => el.scrollTo(0, 0));
+  await touchDrag(page, { x, y: high }, low);
+  await expect(sheet).toHaveCount(0);
+});
+
+// Przesunięcie wiersza palcem w lewo (usunięcie pozycji)
+async function swipeAway(page: Page, row: Locator) {
+  const box = (await row.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const point = (x: number) => [{ x, y: box.y + box.height / 2, id: 1 }];
+  const from = box.x + box.width - 30;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(from) });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(from - 18 * i) });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
 // Przytrzymanie palcem (pół sekundy) - jak na iPhonie
 async function touchHold(page: Page, target: { x: number; y: number }) {
   const cdp = await page.context().newCDPSession(page);
@@ -1409,6 +1647,46 @@ test("czat: odpowiedź nie ginie po przejściu na inną zakładkę, wielkość c
   await page.getByRole("button", { name: "Nowa rozmowa" }).click();
   await page.goto("/ustawienia/wyglad");
   await page.getByRole("button", { name: "Przywróć domyślne" }).click();
+});
+
+test("czat: przepis zapisany z rozmowy nie zapisuje się drugi raz po powrocie na Czat", async ({ page }) => {
+  await page.route("**/api/auth/status", async (route) => {
+    const response = await route.fetch();
+    route.fulfill({ response, json: { ...(await response.json()), ai_enabled: true } });
+  });
+  const { id } = await addRecipe("Owsianka z gruszką", ["100 g płatków owsianych"], ["Gotuj 5 min."]);
+  const recipe = { title: "Owsianka z gruszką", description: "", servings: "2 porcje", ingredients: [{ text: "100 g płatków owsianych" }], steps: [{ text: "Gotuj 5 min." }] };
+  await page.route("**/api/chat", (route) => route.fulfill({ json: { text: "Może owsianka?", new_recipe: recipe, recipes: [] } }));
+  let saves = 0;
+  await page.route("**/api/chat/save", async (route) => {
+    saves++;
+    // Zapis trwa chwilę - w tym czasie wychodzimy z czatu
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.fulfill({ status: 201, json: { id } });
+  });
+  await login(page);
+  await page.getByRole("link", { name: "Czat" }).click();
+  await page.getByLabel("Wiadomość").fill("Coś na śniadanie");
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await page.getByRole("button", { name: "💾 Zapisz przepis" }).click();
+  await page.getByRole("link", { name: "Zakupy" }).click();
+  await expect(page.getByRole("heading", { name: "Zakupy" })).toBeVisible();
+  await page.getByRole("link", { name: "Czat" }).click();
+  const open = page.getByRole("link", { name: "✅ Zapisany - otwórz przepis" });
+  await expect(open).toBeVisible();
+  await expect(page.getByRole("button", { name: "💾 Zapisz przepis" })).toHaveCount(0);
+  // Także po zamknięciu i otwarciu aplikacji
+  await page.reload();
+  await expect(open).toBeVisible();
+  expect(saves).toBe(1);
+  await open.click();
+  await expect(page.getByRole("heading", { name: "Owsianka z gruszką" })).toBeVisible();
+  // Usunięty przepis znowu można zapisać z rozmowy
+  await page.getByRole("button", { name: "Więcej akcji" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Usuń" }).click();
+  await expect(page.getByRole("status")).toContainText("Usunięto „Owsianka z gruszką”");
+  await page.getByRole("link", { name: "Czat" }).click();
+  await expect(page.getByRole("button", { name: "💾 Zapisz przepis" })).toBeVisible({ timeout: 10_000 });
 });
 
 test("motyw: wybór w Wyglądzie zmienia kolory od razu i zostaje po ponownym otwarciu", async ({ page }) => {
@@ -1689,6 +1967,28 @@ test("przed zalogowaniem aplikacja nie pyta o plan (bez 401)", async ({ page }) 
   await page.getByRole("button", { name: "Zaloguj" }).click();
   // Po zalogowaniu przepisy z planu trafiają do pamięci telefonu
   await expect.poll(() => planRequests.length).toBeGreaterThan(0);
+});
+
+test("logowanie: brak połączenia i awaria serwera to nie „Zła nazwa albo hasło”", async ({ page, context }) => {
+  await page.goto("/");
+  const password = page.getByPlaceholder("Hasło");
+  const submit = page.getByRole("button", { name: "Zaloguj" });
+  const error = page.locator(".login .error");
+  await password.fill("test");
+  await context.setOffline(true);
+  await submit.click();
+  await expect(error).toHaveText("Brak połączenia. Sprawdź internet i to, czy Tailscale jest włączony.");
+  await context.setOffline(false);
+  // Serwer działa, ale zwraca błąd
+  await page.route("**/api/auth/login", (route) => route.fulfill({ status: 500, body: "Internal Server Error" }), { times: 1 });
+  await submit.click();
+  await expect(error).toHaveText("Serwer zgłosił błąd (500). Spróbuj za chwilę.");
+  await password.fill("zle-haslo");
+  await submit.click();
+  await expect(error).toHaveText("Zła nazwa albo hasło");
+  await password.fill("test");
+  await submit.click();
+  await expect(page.getByRole("heading", { name: "Przepisy" })).toBeVisible();
 });
 
 test("czat: stuknięcie w pole chowa pasek zakładek, pole siedzi na dole (klawiatura iPhone)", async ({ page }) => {

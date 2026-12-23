@@ -1,31 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, isoDay, PlanEntry, RecipeSummary } from "../api";
 import PlanSuggestSheet from "../components/PlanSuggestSheet";
 import Sheet from "../components/Sheet";
-import { dayLabel, nextDays } from "../lib/days";
+import { addDays, dayLabel, mondayOf, nextDays } from "../lib/days";
+import { loadWeeks, savedWeek } from "../lib/planCache";
 import { loadPlanSuggestion, setPlanSuggestionOpen } from "../lib/planSuggestion";
 import { shoppingMessage } from "../lib/shopping";
 import { useToast } from "../lib/toast";
-
-// Poniedziałek tygodnia, w którym jest `date`
-function mondayOf(date: Date): Date {
-  const monday = new Date(date);
-  monday.setDate(date.getDate() - ((date.getDay() + 6) % 7));
-  return monday;
-}
-
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(date.getDate() + days);
-  return result;
-}
 
 // Plan posiłków na tydzień: przepisy na każdy dzień + lista zakupów z całego tygodnia.
 // "Zaplanuj z AI" układa obiady z zapisanych przepisów.
 export default function PlanPage({ aiEnabled }: { aiEnabled: boolean }) {
   const [monday, setMonday] = useState(() => mondayOf(new Date()));
-  const [entries, setEntries] = useState<PlanEntry[]>([]);
+  // Oglądany tydzień: od razu zapamiętany w telefonie (null = telefon go nie zna), świeży z serwera w tle
+  const [saved, setEntries] = useState<PlanEntry[] | null>(null);
+  const entries = saved ?? [];
+  const [offline, setOffline] = useState(false);
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<RecipeSummary[]>([]);
@@ -43,24 +34,45 @@ export default function PlanPage({ aiEnabled }: { aiEnabled: boolean }) {
   const start = isoDay(days[0]);
   const end = isoDay(days[6]);
 
-  const refresh = () => api.listPlan(start, end).then(setEntries);
+  // Numer ostatniego pytania o plan. Spóźniona odpowiedź (np. o tydzień, z którego już wyszliśmy)
+  // nie może podmienić nowszej
+  const asked = useRef(0);
+  const refresh = async () => {
+    const id = ++asked.current;
+    const fresh = await loadWeeks(monday).catch(() => null);
+    if (id !== asked.current) return;
+    setOffline(!fresh);
+    if (fresh) setEntries(fresh);
+  };
   useEffect(() => {
+    setEntries(savedWeek(start));
     refresh();
+    window.addEventListener("online", refresh);
+    return () => window.removeEventListener("online", refresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start]);
 
   // Wyszukiwarka przepisów przy dodawaniu do dnia
   useEffect(() => {
     if (addingTo === null) return;
+    // Po zmianie słowa spóźniona odpowiedź na poprzednie już się nie liczy
+    let current = true;
     const timer = setTimeout(
       () =>
-        api.listRecipes(q, []).then((r) => {
-          setResults(r.slice(0, 20));
-          setSearched(true);
-        }),
+        api.listRecipes(q, []).then(
+          (r) => {
+            if (!current) return;
+            setResults(r.slice(0, 20));
+            setSearched(true);
+          },
+          () => undefined,
+        ),
       250,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [q, addingTo]);
 
   const startAdding = (day: string) => {
@@ -91,14 +103,19 @@ export default function PlanPage({ aiEnabled }: { aiEnabled: boolean }) {
   return (
     <>
       <header className="topbar">
-        <button type="button" className="link" onClick={() => setMonday(addDays(monday, -7))} aria-label="Poprzedni tydzień">
+        <button type="button" className="link week-arrow" onClick={() => setMonday(addDays(monday, -7))} aria-label="Poprzedni tydzień">
           ‹
         </button>
         <h1>{range}</h1>
-        <button type="button" className="link" onClick={() => setMonday(addDays(monday, 7))} aria-label="Następny tydzień">
+        <button type="button" className="link week-arrow" onClick={() => setMonday(addDays(monday, 7))} aria-label="Następny tydzień">
           ›
         </button>
       </header>
+      {offline && (
+        <p className="box warning small">
+          {saved ? "Brak połączenia - to plan zapamiętany w telefonie." : "Brak połączenia - tego tygodnia nie ma w pamięci telefonu."}
+        </p>
+      )}
 
       {thisWeek && past.length > 0 && (
         <button type="button" className="box plan-past" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>

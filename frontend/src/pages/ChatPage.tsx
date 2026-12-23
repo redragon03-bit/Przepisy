@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import AutoTextarea from "../components/AutoTextarea";
 import NewRecipeCard from "../components/NewRecipeCard";
 import RecipeCard from "../components/RecipeCard";
-import { newConversation, retryChat, sendChat, useChat } from "../lib/chatStore";
+import { newConversation, retryChat, saveChatRecipe, sendChat, useChat } from "../lib/chatStore";
 import { useChatKeyboard } from "../lib/useChatKeyboard";
 
 // Czat z asystentem: "mam ochotę na...", "coś bez ryżu". Asystent poleca przepisy z bazy,
@@ -92,7 +92,7 @@ export default function ChatPage({ aiEnabled }: { aiEnabled: boolean }) {
                 ))}
               </div>
             )}
-            {m.recipe && <NewRecipeCard recipe={m.recipe} />}
+            {m.recipe && <NewRecipeCard recipe={m.recipe} known={m.savedId} onSave={saveChatRecipe} />}
           </div>
         ))}
         {thinking && (

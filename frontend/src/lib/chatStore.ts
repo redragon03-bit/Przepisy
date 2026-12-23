@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { api, ChatMessage } from "../api";
+import { AiRecipe, api, ChatMessage } from "../api";
 
 // Rozmowa z czatem żyje tutaj, poza ekranem Czat. Dzięki temu przejście na inną zakładkę
 // nie przerywa odpowiedzi: zapytanie leci dalej, a po powrocie odpowiedź już czeka.
@@ -99,6 +99,31 @@ export function sendChat(question: string) {
 
 export function retryChat() {
   askChat(state.messages);
+}
+
+const saving = new Map<AiRecipe, Promise<number>>();
+
+// Zapis przepisu z rozmowy. Numer zapisanego zostaje przy wiadomości, więc po powrocie na Czat jest
+// link do przepisu. Drugie stuknięcie w trakcie zapisywania czeka na ten sam zapis.
+export function saveChatRecipe(recipe: AiRecipe): Promise<number> {
+  let saved = saving.get(recipe);
+  if (!saved) {
+    saved = api
+      .saveChatRecipe(recipe)
+      .then(({ id }) => {
+        set({ messages: state.messages.map((m) => (m.recipe === recipe ? { ...m, savedId: id } : m)) });
+        return id;
+      })
+      .finally(() => saving.delete(recipe));
+    saving.set(recipe, saved);
+  }
+  return saved;
+}
+
+// Usunięty przepis można zapisać z rozmowy jeszcze raz
+export function forgetChatRecipe(id: number) {
+  if (state.messages.some((m) => m.savedId === id))
+    set({ messages: state.messages.map((m) => (m.savedId === id ? { ...m, savedId: undefined } : m)) });
 }
 
 export function newConversation() {
