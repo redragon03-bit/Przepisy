@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, formatMinutes, RecipeSummary } from "../api";
+import { afterChanges } from "../lib/offlineShopping";
 import { shoppingMessage } from "../lib/shopping";
 import { useToast } from "../lib/toast";
 import { useLongPress } from "../lib/useLongPress";
@@ -24,7 +25,7 @@ export default function RecipeCard({ recipe, children }: { recipe: RecipeSummary
 
   const toShopping = async () => {
     setMenu(null);
-    const result = await run(() => api.addRecipeToShopping(recipe.id));
+    const result = await run(() => afterChanges(() => api.addRecipeToShopping(recipe.id)));
     if (result) toast(shoppingMessage(result));
   };
 

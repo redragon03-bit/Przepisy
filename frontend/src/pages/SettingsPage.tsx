@@ -8,6 +8,7 @@ import CleanupSection from "../components/CleanupSection";
 import InfoSection, { aiProviders } from "../components/InfoSection";
 import ShoppingSettings from "../components/ShoppingSettings";
 import { useGoBack } from "../lib/navigation";
+import { afterChanges } from "../lib/offlineShopping";
 import { usePromoBadges } from "../lib/promoBadges";
 import { loadTheme, themeById } from "../lib/theme";
 import { DEFAULT_SCALES, loadScales, scalesSummary } from "../lib/uiScale";
@@ -98,7 +99,8 @@ function SettingsHome({ auth, onLogout }: Props) {
   };
 
   const logout = async () => {
-    await api.logout();
+    // Zmiana czekająca na "Cofnij" wykonałaby się dopiero przy przeładowaniu, na koncie następnej osoby
+    await afterChanges(api.logout);
     onLogout();
   };
 

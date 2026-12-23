@@ -59,12 +59,18 @@ def _last_id(db: Session) -> int:
     return db.query(func.max(ShoppingItem.id)).scalar() or 0
 
 
+def _publish(user: CurrentUser) -> None:
+    # Czujnik zakupów w HA pokazuje listę właściciela
+    if user.is_owner:
+        plan_sensor.publish_in_background()
+
+
 def _tidy_and_commit(db: Session, user: CurrentUser, added_after: int | None = None, **kwargs) -> None:
     """Porządek listy (shopping.tidy), zapis, a dopiero potem zmiany w HA - baza nie czeka na HA."""
     _removed, ha_changes = shopping.tidy(db, user, added_after, **kwargs)
     db.commit()
     shopping.update_in_home_assistant(ha_changes)
-    plan_sensor.publish_in_background()
+    _publish(user)
 
 
 def _kept(db: Session, user: CurrentUser, item_id: int, text: str) -> ShoppingItem | None:
@@ -220,7 +226,7 @@ def delete_item(item_id: int, db: Session = Depends(get_db), user: CurrentUser =
         shopping.update_in_home_assistant([(item.ha_text, "remove")])
     db.delete(item)
     db.commit()
-    plan_sensor.publish_in_background()
+    _publish(user)
 
 
 @router.post("/clear", status_code=204)
@@ -238,7 +244,7 @@ def clear(only_checked: bool = True, db: Session = Depends(get_db), user: Curren
     shopping.update_in_home_assistant([(i.ha_text, "remove") for i in query if i.ha_text])
     query.delete()
     db.commit()
-    plan_sensor.publish_in_background()
+    _publish(user)
 
 
 @router.post("/send-to-ha", response_model=ShoppingResult, dependencies=[Depends(require_owner)])

@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 import { focusEditField } from "../lib/focusField";
 import { api, Ingredient, PantryItem } from "../api";
-import { sendChanges } from "../lib/offlineShopping";
+import { afterChanges, sendChanges } from "../lib/offlineShopping";
 import { byProduct, findSame } from "../lib/similar";
 import { useToast } from "../lib/toast";
 import { forgetPantry } from "../lib/usePantry";
@@ -112,7 +112,7 @@ export default function PantryView({ receipts, owner, onCount }: { receipts: boo
   // Dopisanie do zakupów zabiera produkt ze spiżarni (serwer robi to sam)
   const toShopping = async (item: PantryItem) => {
     setEditing(null);
-    if (await run(() => api.addShoppingItem(item.name))) {
+    if (await run(() => afterChanges(() => api.addShoppingItem(item.name)))) {
       toast(`Dopisano do zakupów: ${item.name}`);
       setItems(await api.pantryItems());
     }

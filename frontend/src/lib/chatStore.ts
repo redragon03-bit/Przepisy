@@ -72,7 +72,8 @@ export async function askChat(history: ChatMessage[]) {
   try {
     const reply = await api.chat(history.slice(-MAX_SENT), controller.signal);
     if (pending === controller) {
-      set({ messages: [...history, { role: "assistant", text: reply.text, recipe: reply.new_recipe, recipes: reply.recipes }] });
+      // Nie `history`: w trakcie odpowiedzi mógł się zapisać przepis z wcześniejszej wiadomości (savedId)
+      set({ messages: [...state.messages, { role: "assistant", text: reply.text, recipe: reply.new_recipe, recipes: reply.recipes }] });
     }
   } catch (e) {
     if (pending === controller) {

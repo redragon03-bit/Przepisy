@@ -9,8 +9,8 @@ import { useRemembered } from "../lib/remember";
 import { forgetPantry } from "../lib/usePantry";
 import { itemsWord, splitItems } from "../lib/shopping";
 import { byProduct, findSame, sameProduct, sameText } from "../lib/similar";
-import { Change, currentItems, hideItems, loadItems, makeChange, sendChanges, unhideItems, useShoppingItems } from "../lib/offlineShopping";
-import { useToast } from "../lib/toast";
+import { afterChanges, Change, currentItems, hideItems, loadItems, makeChange, sendChanges, unhideItems, useShoppingItems } from "../lib/offlineShopping";
+import { commitNow, useToast } from "../lib/toast";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import Loading from "../components/Loading";
 
@@ -35,7 +35,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
   const [editing, setEditing] = useState<ShoppingItem | null>(null);
   // Gest (przytrzymanie, przesunięcie) użyty choć raz - podpowiedź już niepotrzebna
   const [gesturesKnown, setGesturesKnown] = useRemembered<boolean>("shopping-gestures-known", false);
-  const { toast, undoable, run, commitNow } = useToast();
+  const { toast, undoable, run } = useToast();
   const [showPromos] = usePromoBadges();
   // Tylko sklepy zaznaczone w Promocjach
   const [hiddenStores] = useHiddenPromoStores();
@@ -73,8 +73,10 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
 
   useEffect(() => {
     refresh();
-    window.addEventListener("online", refresh);
-    return () => window.removeEventListener("online", refresh);
+    // Wysyłanie zaczęte jeszcze bez sieci skończy się błędem - czekamy na nie i próbujemy od nowa
+    const online = () => sendChanges().then(refresh);
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -205,7 +207,7 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
 
   const sendToHa = async () => {
     setBusy(true);
-    const result = await run(() => api.sendShoppingToHa());
+    const result = await run(() => afterChanges(api.sendShoppingToHa));
     setBusy(false);
     if (result) {
       toast(`Wysłano do Home Assistant: ${result.added}.`);

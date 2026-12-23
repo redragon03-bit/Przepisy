@@ -27,10 +27,10 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     items: [
       "W przepisie rozsuń lub zsuń dwa palce, żeby powiększyć albo pomniejszyć treść - aplikacja zapamięta tę wielkość.",
       "Szukaj po nazwie, składniku, opisie, krokach albo notatkach – „zurawina” znajdzie też „żurawinę”.",
-      "„Filtry” obok wyszukiwania: kategorie, ❤️ ulubione, sortowanie i przepisy z wybranymi składnikami.",
-      "W przepisie: +/− zmienia liczbę porcji, stuknięcie w składnik go odhacza, a przytrzymanie podpowiada zamiennik.",
+      "„Filtry” obok wyszukiwania: kategorie, ❤️ ulubione, „⏱️ do 30 min”, sortowanie i przepisy z wybranymi składnikami.",
+      "W przepisie: +/− zmienia liczbę porcji, a stuknięcie w samą liczbę przelicza na inną formę (np. tortownica 24 cm zamiast 26). Stuknięcie w składnik go odhacza, a przytrzymanie podpowiada zamiennik.",
       "❤️ dodaje przepis do ulubionych, a ⋯ obok niego to edycja, zaplanowanie, dodanie do zakupów, udostępnienie (tekst albo obrazek), wariant od AI (np. wege), zdjęcie, kalorie.",
-      "„✅ Ugotowane” zapisuje gotowanie w dzienniku – z oceną, notatką i zdjęciem.",
+      "„✅ Ugotowane” zapisuje gotowanie w dzienniku – z oceną, notatką i zdjęciem. Zużyte produkty znikają przy tym z „W domu”; te, które zostały, odznacz na liście.",
       "⋯ → Zdjęcie: zdjęcie z telefonu albo „🔍 Znajdź w internecie”. Gdy żadne z propozycji nie pasuje, „🔄 Pokaż inne” szuka kolejnych, a „📷 Własne zdjęcie” wgrywa Twoje.",
       "W edycji „+ Sekcja” dzieli składniki i kroki na części (np. „Omlet”, „Krem”), a „✨ Podziel na sekcje (AI)” robi to za Ciebie. Kolejność zmienisz, przeciągając za numer kroku albo ⠿.",
       "Ustawienia → Porządki → „🧩 Podziel przepisy na sekcje” przechodzi po kolei przez stare przepisy: obok siebie jest przepis teraz i propozycja AI, do wyboru Pomiń albo Akceptuj.",
@@ -60,6 +60,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     items: [
       "Na górze przełącznik: „Do kupienia” to lista zakupów, „W domu” to to, co masz teraz w domu (spiżarnia i lodówka).",
       "Lista jest ułożona według działów w sklepie i działa bez internetu. Przesuń pozycję w lewo, żeby ją usunąć (z możliwością cofnięcia).",
+      "Kilka rzeczy naraz: wpisz je po przecinku („mleko, chleb, masło”) albo wklej listę, każdą w osobnej linii.",
       "Stuknięcie odhacza pozycję: kupione jedzenie od razu trafia do „W domu” (chemia i rzeczy dla domu – nie). „Cofnij” albo ponowne stuknięcie je stamtąd zabiera.",
       "Dopisanie czegoś do listy (ręcznie, z promocji albo w Home Assistant) znaczy, że tego nie masz – produkt znika z „W domu”. Z przepisu do listy trafia tylko to, czego nie masz, a „Zawsze w domu” (sól, olej…) jest pomijane.",
       "Ten sam produkt pod inną nazwą („Kurczak piersi” i „Pierś z kurczaka”, „pomidory” i „2 kg pomidorów”) się nie dubluje: przy wpisywaniu zobaczysz „Już jest na liście”, a „Dodaj” nic nie doda (kupione wcześniej wróci na listę). Gdy chcesz mieć obie pozycje – „Dodaj osobno”. Dwie podobne pozycje, które już są na liście, łączy „Połącz”.",
@@ -87,7 +88,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
       "Przepisy na każdy dzień tygodnia: stuknij dzień (albo „+”), żeby dodać przepis; „N por.” ustawia, na ile osób gotujesz.",
       "Tydzień zaczyna się od dziś – minione dni są zwinięte w „Wcześniej w tym tygodniu”.",
       "„✨ Zaplanuj z AI” układa tydzień z Twoich przepisów, a „🛒 Składniki z tygodnia” robi z niego listę zakupów.",
-      "Przepisy z planu na 7 dni telefon trzyma w pamięci – otworzysz je bez internetu.",
+      "Plan i przepisy na najbliższe 7 dni telefon trzyma w pamięci – otworzysz je bez internetu.",
     ],
   },
   {
@@ -113,7 +114,8 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     icon: "🏠",
     title: "Home Assistant",
     items: [
-      "Lista zakupów w HA, czujnik „Dziś na obiad”, powiadomienia z minutników i plan posiłków w kalendarzu HA.",
+      "Lista zakupów w HA, czujniki „Dziś na obiad” i „Do kupienia”, powiadomienia z minutników i plan posiłków w kalendarzu HA.",
+      "O 20:00 przyjdzie przypomnienie, gdy przepis z planu na jutro trzeba zacząć wieczorem (wyłącznik: Ustawienia → Informacje).",
     ],
   },
   {

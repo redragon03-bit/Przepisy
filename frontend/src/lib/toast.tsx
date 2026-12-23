@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { ReactNode, useEffect, useSyncExternalStore } from "react";
 
 // Krótkie komunikaty na dole ekranu (nad paskiem zakładek), wspólne dla całej aplikacji:
 // - toast("Zapisane!") - zwykła informacja albo błąd,
@@ -13,98 +13,92 @@ interface Message {
   undo?: () => void;
 }
 
-interface Toasts {
-  toast: (text: string) => void;
-  // `commit` null: zmiana jest już zrobiona, "Cofnij" tylko ją odwraca
-  undoable: (text: string, commit: (() => unknown) | null, undo?: () => void) => void;
-  // Uruchamia akcję i pokazuje jej błąd jako komunikat (zamiast cichej porażki)
-  run: <T>(action: () => Promise<T>) => Promise<T | undefined>;
-  // Wykonuje od razu zmianę czekającą na "Cofnij" - przed kolejną zmianą tych samych danych,
-  // żeby serwer dostał je w takiej kolejności, w jakiej były stuknięcia
-  commitNow: () => void;
+let current: Message | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+// Zmiana, która wykona się, gdy zniknie bieżący komunikat ("Cofnij" ją odwołuje)
+let pending: (() => unknown) | null = null;
+const listeners = new Set<() => void>();
+
+function show(message: Message | null) {
+  clearTimeout(timer);
+  current = message;
+  listeners.forEach((listener) => listener());
 }
 
-const ToastContext = createContext<Toasts | null>(null);
-
-export function useToast(): Toasts {
-  const toasts = useContext(ToastContext);
-  if (!toasts) throw new Error("useToast działa tylko wewnątrz ToastProvider");
-  return toasts;
+function commit() {
+  const change = pending;
+  pending = null;
+  if (change) (async () => change())().catch((e: Error) => toast(e.message));
 }
 
-function createToasts(display: (message: Message | null) => void): Toasts {
-  let current: Message | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  // Zmiana, która wykona się, gdy zniknie bieżący komunikat ("Cofnij" ją odwołuje)
-  let pending: (() => unknown) | null = null;
+function close() {
+  show(null);
+  commit();
+}
 
-  const show = (message: Message | null) => {
-    clearTimeout(timer);
-    current = message;
-    display(message);
-  };
+function open(text: string, ms: number, undo?: () => void) {
+  // Nowy komunikat zasłania "Cofnij", więc czekająca zmiana idzie przed nim. Inaczej przepadał
+  // jej zegar i usunięcie nie dochodziło do serwera.
+  commit();
+  const message: Message = { text };
+  if (undo)
+    message.undo = () => {
+      // Drugie stuknięcie, zanim komunikat zniknie z ekranu
+      if (current !== message) return;
+      pending = null;
+      show(null);
+      undo();
+    };
+  show(message);
+  timer = setTimeout(close, ms);
+}
 
-  const commit = () => {
-    const change = pending;
-    pending = null;
-    if (change) (async () => change())().catch((e: Error) => open(e.message, SHOW_MS));
-  };
+function toast(text: string) {
+  open(text, SHOW_MS);
+}
 
-  const close = () => {
-    show(null);
-    commit();
-  };
+// `change` null: zmiana jest już zrobiona, "Cofnij" tylko ją odwraca
+function undoable(text: string, change: (() => unknown) | null, undo: () => void = () => undefined) {
+  open(text, UNDO_MS, undo);
+  pending = change;
+}
 
-  const open = (text: string, ms: number, undo?: () => void) => {
-    // Nowy komunikat zasłania "Cofnij", więc czekająca zmiana idzie przed nim. Inaczej przepadał
-    // jej zegar i usunięcie nie dochodziło do serwera.
-    commit();
-    const message: Message = { text };
-    if (undo)
-      message.undo = () => {
-        // Drugie stuknięcie, zanim komunikat zniknie z ekranu
-        if (current !== message) return;
-        pending = null;
-        show(null);
-        undo();
-      };
-    show(message);
-    timer = setTimeout(close, ms);
-  };
+// Uruchamia akcję i pokazuje jej błąd jako komunikat (zamiast cichej porażki)
+async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await action();
+  } catch (e) {
+    toast((e as Error).message);
+    return undefined;
+  }
+}
 
-  return {
-    toast: (text) => open(text, SHOW_MS),
-    undoable: (text, change, undo = () => undefined) => {
-      open(text, UNDO_MS, undo);
-      pending = change;
-    },
-    run: async (action) => {
-      try {
-        return await action();
-      } catch (e) {
-        open((e as Error).message, SHOW_MS);
-        return undefined;
-      }
-    },
-    commitNow: () => {
-      if (pending) close();
-    },
-  };
+// Wykonuje od razu zmianę czekającą na "Cofnij" - przed kolejną zmianą tych samych danych,
+// żeby serwer dostał je w takiej kolejności, w jakiej były stuknięcia
+export function commitNow() {
+  if (pending) close();
+}
+
+const toasts = { toast, undoable, run };
+export const useToast = () => toasts;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [message, setMessage] = useState<Message | null>(null);
-  const [toasts] = useState(() => createToasts(setMessage));
+  const message = useSyncExternalStore(subscribe, () => current);
 
   // Wyjście z aplikacji (np. przełączenie na inną) nie może zgubić zmiany czekającej na "Cofnij"
   useEffect(() => {
-    const onHide = () => document.visibilityState === "hidden" && toasts.commitNow();
+    const onHide = () => document.visibilityState === "hidden" && commitNow();
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
-  }, [toasts]);
+  }, []);
 
   return (
-    <ToastContext.Provider value={toasts}>
+    <>
       {children}
       {message && (
         <div className="toast" role="status">
@@ -116,6 +110,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           )}
         </div>
       )}
-    </ToastContext.Provider>
+    </>
   );
 }

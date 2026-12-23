@@ -4,6 +4,7 @@ import { api, isoDay, PlanEntry, RecipeSummary } from "../api";
 import PlanSuggestSheet from "../components/PlanSuggestSheet";
 import Sheet from "../components/Sheet";
 import { addDays, dayLabel, mondayOf, nextDays } from "../lib/days";
+import { afterChanges } from "../lib/offlineShopping";
 import { loadWeeks, savedWeek } from "../lib/planCache";
 import { loadPlanSuggestion, setPlanSuggestionOpen } from "../lib/planSuggestion";
 import { shoppingMessage } from "../lib/shopping";
@@ -89,7 +90,7 @@ export default function PlanPage({ aiEnabled }: { aiEnabled: boolean }) {
   };
 
   const toShopping = async () => {
-    const result = await run(() => api.addPlanToShopping(start, end));
+    const result = await run(() => afterChanges(() => api.addPlanToShopping(start, end)));
     if (!result) return;
     setMessage(result.added || result.skipped.length ? shoppingMessage(result) : "W tym tygodniu nic nie jest zaplanowane.");
   };

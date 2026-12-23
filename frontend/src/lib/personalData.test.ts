@@ -59,6 +59,19 @@ test("inna osoba na tym telefonie nie widzi cudzych danych", () => {
   assert.equal(p.getItem("personal-owner"), "user:7");
 });
 
+test("spóźniony zapis po wylogowaniu nie trafia do następnej osoby", () => {
+  const zapis = JSON.stringify({ authenticated: false });
+  const p = pamiec({ "auth-status": zapis, "shopping-items": "[mleko]", timers: "[]" });
+  assert.equal(claimPersonal(p, pamiec(), ZOSIA), true);
+  assert.equal(p.getItem("shopping-items"), null);
+  // Zapamiętany ekran w IndexedDB (stamtąd usuwa go forgetOfflineData)
+  const q = pamiec({ "auth-status": zapis });
+  assert.equal(claimPersonal(q, pamiec(), ZOSIA, pamiec({ "screen-cache:plan-weeks": "[{}]" })), true);
+  // Czysty telefon - bez zbędnego przeładowania po zalogowaniu
+  const r = pamiec({ "auth-status": zapis, timers: "[]", "ui-theme": "ciemny" });
+  assert.equal(claimPersonal(r, pamiec({ inne: "1" }), ZOSIA, pamiec()), false);
+});
+
 test("pierwsze uruchomienie po aktualizacji: właściciel danych z zapamiętanego logowania", () => {
   const zapis = JSON.stringify({ authenticated: true, is_owner: true, user_name: "Darek" });
   // Ten sam właściciel - nic nie ginie

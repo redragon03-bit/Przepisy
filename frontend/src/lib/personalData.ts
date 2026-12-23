@@ -35,15 +35,14 @@ function isPersonal(key: string): boolean {
   return PERSONAL_KEYS.includes(key) || PERSONAL_PREFIXES.some((p) => key.startsWith(p));
 }
 
+function personalKeys(storage: Storage): string[] {
+  return Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? "").filter(isPersonal);
+}
+
 // Czyści też sessionStorage (filtr listy przepisów, stary zapis czatu) - przeżywa przeładowanie
 export function forgetPersonal(...storages: Storage[]) {
   for (const storage of storages) {
-    const keys: string[] = [];
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
-      if (key && isPersonal(key)) keys.push(key);
-    }
-    for (const key of keys) storage.removeItem(key);
+    for (const key of personalKeys(storage)) storage.removeItem(key);
     storage.removeItem(OWNER_KEY);
   }
 }
@@ -52,18 +51,25 @@ export function forgetPersonal(...storages: Storage[]) {
 // (np. sesja wygasła i zalogował się domownik), usuwa je i zwraca true.
 // Po wygaśnięciu sesji tej samej osoby nic nie ginie - też niewysłane zmiany listy zakupów.
 // Pierwszy raz po aktualizacji właściciela danych bierzemy z zapamiętanego stanu logowania.
-export function claimPersonal(local: Storage, session: Storage, who: string): boolean {
+// `offline`: przepisy i ekrany z IndexedDB (offlineStore).
+export function claimPersonal(local: Storage, session: Storage, who: string, offline?: Storage): boolean {
   let previous = local.getItem(OWNER_KEY);
+  let leftovers = false;
   if (previous === null) {
     try {
       const saved = JSON.parse(local.getItem("auth-status") ?? "null") as Person | null;
       // Stary zapis domownika nie ma numeru konta - wtedy nie zgadujemy (nic nie kasujemy)
       if (saved?.authenticated && (saved.is_owner || saved.user_id != null)) previous = personId(saved);
+      // Wylogowanie czyści telefon. Jeśli coś w nim jest, to spóźniona odpowiedź serwera dla
+      // poprzedniej osoby zapisała się już po wyczyszczeniu. Pusta lista ("[]") to nie dane.
+      const left = (storage?: Storage) =>
+        !!storage && personalKeys(storage).some((key) => key !== "auth-status" && storage.getItem(key) !== "[]");
+      leftovers = saved?.authenticated === false && (left(local) || left(session) || left(offline));
     } catch {
       // zepsuty zapis - traktujemy jak brak
     }
   }
-  const changed = previous !== null && previous !== who;
+  const changed = leftovers || (previous !== null && previous !== who);
   if (changed) forgetPersonal(local, session);
   local.setItem(OWNER_KEY, who);
   return changed;

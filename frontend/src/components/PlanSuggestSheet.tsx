@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, PlanSuggestion } from "../api";
 import { dayLabel, shortDayLabel } from "../lib/days";
+import { afterChanges } from "../lib/offlineShopping";
 import { clearPlanSuggestion, loadPlanSuggestion, savePlanSuggestion } from "../lib/planSuggestion";
 import { shoppingMessage } from "../lib/shopping";
 import { useToast } from "../lib/toast";
@@ -58,7 +59,7 @@ export default function PlanSuggestSheet({ days, onSaved, onClose }: {
       for (const d of suggestion.days) await api.addToPlan(d.day, d.recipe.id);
       if (!withShopping) return "Plan zapisany.";
       const sorted = suggestion.days.map((d) => d.day).sort();
-      return shoppingMessage(await api.addPlanToShopping(sorted[0], sorted[sorted.length - 1]));
+      return shoppingMessage(await afterChanges(() => api.addPlanToShopping(sorted[0], sorted[sorted.length - 1])));
     });
     setSaving(false);
     if (saved) {

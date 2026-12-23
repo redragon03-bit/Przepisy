@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { api, ApiError, ShoppingItem } from "../api";
+import { commitNow } from "./toast";
 
 // Lista zakupów działa też bez internetu (sklep bez zasięgu):
 // - ostatnią listę trzymamy w pamięci telefonu i pokazujemy od razu,
@@ -15,7 +16,7 @@ export type Change =
   | { op: "check"; id: number; checked: boolean }
   | { op: "rename"; id: number; text: string }
   | { op: "delete"; id: number }
-  | { op: "clear"; onlyChecked: boolean };
+  | { op: "clear"; onlyChecked: boolean; ids?: number[] }; // ids: co zniknęło (dopisuje makeChange)
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -71,6 +72,11 @@ const made: Change[] = [];
 
 // Zmiana od razu na liście i w kolejce do wysłania (sendChanges)
 export function makeChange(change: Change) {
+  if (change.op === "clear") {
+    // Nałożone jeszcze raz na świeżą listę zabiera tylko te pozycje, a nie kupione już po wyczyszczeniu
+    const { onlyChecked } = change;
+    change = { ...change, ids: (items ?? []).filter((i) => i.checked || !onlyChecked).map((i) => i.id) };
+  }
   made.push(change);
   store(QUEUE_KEY, [...pendingChanges(), change]);
   update(applyChange(items ?? [], change), hidden);
@@ -82,6 +88,15 @@ export async function loadItems(ask: () => Promise<ShoppingItem[]>) {
   const before = made.length;
   const fresh = await ask();
   update(made.slice(before).reduce(applyChange, fresh), hidden);
+}
+
+// Dla zmian, które serwer robi sam: dopisanie z przepisu, planu, promocji i "W domu", wysłanie do HA
+// i wylogowanie. Najpierw muszą do niego dojść wcześniejsze zmiany listy, także ta czekająca na
+// "Cofnij". Inaczej "Wyczyść listę" zabrałoby to, co dopisane po niej.
+export async function afterChanges<T>(ask: () => Promise<T>): Promise<T> {
+  commitNow();
+  if (!(await sendChanges())) throw new ApiError(0, "Brak połączenia z serwerem - spróbuj jeszcze raz.");
+  return ask();
 }
 
 let flushing: Promise<boolean> | null = null;
@@ -110,11 +125,14 @@ async function send(): Promise<boolean> {
         // Usunięta kopia, której na serwerze już nie ma - tamtą pozycję zostawiamy
       } else if (change.op !== "clear") {
         const id = realIds.get(change.id) ?? change.id;
+        // Numer usuniętej pozycji serwer może dać następnej dopisanej - to nie będzie połączenie
+        if (change.op === "delete") known.delete(id);
         // Ujemny numer = pozycja, której dodanie się nie udało - nie ma czego zmieniać
         if (id > 0 && change.op === "check") await api.setShoppingChecked(id, change.checked);
         if (id > 0 && change.op === "delete") await api.deleteShoppingItem(id);
         if (id > 0 && change.op === "rename") await api.renameShoppingItem(id, change.text);
       } else {
+        change.ids?.forEach((id) => known.delete(realIds.get(id) ?? id));
         await api.clearShopping(change.onlyChecked);
       }
     } catch (e) {
@@ -145,6 +163,6 @@ function applyChange(list: ShoppingItem[], change: Change): ShoppingItem[] {
     case "delete":
       return list.filter((i) => (mergedIds.has(change.id) ? i.id !== change.id : !isItem(i, change.id)));
     case "clear":
-      return change.onlyChecked ? list.filter((i) => !i.checked) : [];
+      return list.filter((i) => !change.ids?.some((id) => isItem(i, id)));
   }
 }

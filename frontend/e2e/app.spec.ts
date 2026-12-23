@@ -50,7 +50,20 @@ async function openShopping(page: Page, texts: string[]) {
   for (const text of texts) await server.post("/api/shopping", { data: { text } });
   await login(page);
   await page.getByRole("link", { name: "Zakupy" }).click();
+  await expect(page.getByPlaceholder("Dopisz, np. papier do pieczenia")).toBeVisible();
   await expect(page.locator(".swipe-row")).toHaveCount(texts.length);
+}
+
+async function addItem(page: Page, text: string) {
+  await page.getByPlaceholder("Dopisz, np. papier do pieczenia").fill(text);
+  await page.getByRole("button", { name: "Dodaj", exact: true }).click();
+}
+
+// Wolna sieć: odpowiedź czeka na `late`, a przychodzi po wywołaniu release()
+function slowNetwork() {
+  let release = () => {};
+  const late = new Promise<void>((resolve) => (release = resolve));
+  return { late, release };
 }
 
 async function login(page: Page) {
@@ -102,8 +115,7 @@ test("szukanie: spóźniona odpowiedź na poprzednie słowo nie podmienia wynik�
   await login(page);
   const search = page.getByPlaceholder("Szukaj w przepisach…");
   // Wolna sieć: odpowiedź na „feta” przychodzi dopiero po wynikach dla „żurek”
-  let release = () => {};
-  const late = new Promise<void>((resolve) => (release = resolve));
+  const { late, release } = slowNetwork();
   let answered = false;
   await page.route(/\/api\/recipes\?q=feta/, async (route) => {
     const response = await route.fetch();
@@ -330,21 +342,17 @@ test("lista zakupów: dopisane zaraz po usunięciu zostaje na liście", async ({
   await page.clock.install();
   await openShopping(page, ["chleb", "masło"]);
   const row = (text: string) => page.locator(".swipe-row", { hasText: text });
-  const add = async (text: string) => {
-    await page.getByPlaceholder("Dopisz, np. papier do pieczenia").fill(text);
-    await page.getByRole("button", { name: "Dodaj", exact: true }).click();
-  };
   // Usunięte przez pomyłkę i dopisane jeszcze raz
   await swipeAway(page, row("chleb"));
   await expect(row("chleb")).toHaveCount(0);
-  await add("chleb");
+  await addItem(page, "chleb");
   await page.clock.fastForward(6_000);
   await expect.poll(shoppingTexts).toEqual(["chleb", "masło"]);
   await expect(row("chleb")).toBeVisible();
   // Nowa lista zaczęta zaraz po wyczyszczeniu starej
   await page.getByRole("button", { name: "Wyczyść listę" }).click();
   await expect(page.locator(".swipe-row")).toHaveCount(0);
-  await add("mleko");
+  await addItem(page, "mleko");
   await page.clock.fastForward(6_000);
   await expect.poll(shoppingTexts).toEqual(["mleko"]);
   await expect(row("mleko")).toBeVisible();
@@ -364,6 +372,96 @@ test("lista zakupów: usunięta pozycja nie wraca przy odświeżeniu, dopóki mo
   await page.getByRole("button", { name: "Cofnij" }).click();
   await expect(row("chleb")).toBeVisible();
   expect(await shoppingTexts()).toEqual(["chleb", "masło"]);
+});
+
+test("lista zakupów: dopisane z innego ekranu zaraz po wyczyszczeniu zostaje na liście", async ({ page }) => {
+  await server.put("/api/pantry", { data: { names: ["masło"] } });
+  await openShopping(page, ["chleb"]);
+  const clear = page.getByRole("button", { name: "Wyczyść listę" });
+  const message = page.getByRole("status");
+  await clear.click();
+  await page.getByRole("link", { name: "Przepisy" }).click();
+  await page.locator(".grid .card", { hasText: "Żurek śląski" }).click();
+  await page.getByRole("button", { name: "Więcej akcji" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Do zakupów" }).click();
+  await expect(message).toContainText("Dodano do listy zakupów (2)");
+  await page.waitForTimeout(500);
+  expect(await shoppingTexts()).toEqual(["1 l zakwasu", "500 g kiełbasy białej"]);
+  // To samo z „W domu”
+  await page.getByRole("link", { name: "Zakupy" }).click();
+  await expect(page.locator(".swipe-row")).toHaveCount(2);
+  await clear.click();
+  await page.getByRole("button", { name: /^W domu/ }).click();
+  await page.locator(".swipe-row", { hasText: "masło" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /dopisz do zakupów/ }).click();
+  await expect(message).toHaveText("Dopisano do zakupów: masło");
+  await page.waitForTimeout(500);
+  expect(await shoppingTexts()).toEqual(["masło"]);
+});
+
+test("lista zakupów: kupione po „Usuń kupione” zostają, gdy odpowiedź serwera się spóźnia", async ({ page }) => {
+  await openShopping(page, ["mleko", "masło", "ser"]);
+  const row = (text: string) => page.locator(".swipe-row", { hasText: text });
+  await row("mleko").click();
+  await expect.poll(async () => ((await (await server.get("/api/shopping")).json()) as { checked: boolean }[]).filter((i) => i.checked).length).toBe(1);
+  // Pytanie o listę idzie przed zmianami, a serwer odpowiada już po nich (tak działa synchronizacja z HA)
+  const { late, release } = slowNetwork();
+  let held = false;
+  await page.route("**/api/shopping", async (route) => {
+    if (route.request().method() === "GET" && !held) {
+      held = true;
+      await late;
+    }
+    await route.continue();
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => held).toBe(true);
+  await page.getByRole("button", { name: "Usuń kupione" }).click();
+  await row("masło").click();
+  await row("ser").click();
+  await expect.poll(shoppingTexts).toEqual(["masło", "ser"]);
+  await expect(page.locator(".swipe-row.done")).toHaveCount(2);
+  await page.waitForTimeout(300);
+  const answer = page.waitForResponse((r) => r.url().endsWith("/api/shopping"));
+  release();
+  await answer;
+  await page.waitForTimeout(200);
+  await expect(page.locator(".swipe-row.done")).toHaveCount(2);
+});
+
+test("lista zakupów: dopisane i usunięte bez internetu nie wraca po połączeniu", async ({ page, context }) => {
+  await page.clock.install();
+  await openShopping(page, []);
+  await context.setOffline(true);
+  for (const text of ["herbata", "ryż"]) {
+    await addItem(page, text);
+    // Ten komunikat przesuwa listę w dół
+    await expect(page.getByText("Brak połączenia - zmiany zapiszą się, gdy wróci internet.")).toBeVisible();
+    await swipeAway(page, page.locator(".swipe-row", { hasText: text }));
+    await expect(page.locator(".swipe-row")).toHaveCount(0);
+  }
+  await page.clock.fastForward(6_000);
+  await context.setOffline(false);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("shopping-queue"))).toBe("[]");
+  expect(await shoppingTexts()).toEqual([]);
+  await expect(page.locator(".swipe-row")).toHaveCount(0);
+});
+
+test("lista zakupów: powrót internetu w trakcie nieudanego wysyłania od razu je ponawia", async ({ page }) => {
+  await openShopping(page, []);
+  const { late, release } = slowNetwork();
+  let tries = 0;
+  await page.route("**/api/shopping", async (route) => {
+    if (route.request().method() !== "POST" || ++tries > 1) return route.continue();
+    await late;
+    await route.abort();
+  });
+  await addItem(page, "herbata");
+  await expect.poll(() => tries).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  release();
+  await expect.poll(shoppingTexts).toEqual(["herbata"]);
+  await expect(page.locator(".box.warning")).toHaveCount(0);
 });
 
 test("„Cofnij”: następny komunikat nie gubi usunięcia, napis jest czytelny", async ({ page }) => {
@@ -387,8 +485,7 @@ test("„Cofnij”: następny komunikat nie gubi usunięcia, napis jest czytelny
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
   // Zwykły komunikat w trakcie czekania na „Cofnij”
-  await page.getByPlaceholder("Dopisz, np. papier do pieczenia").fill("chleb");
-  await page.getByRole("button", { name: "Dodaj", exact: true }).click();
+  await addItem(page, "chleb");
   await expect(page.getByRole("status")).toHaveText("Już jest na liście: chleb");
   await expect.poll(shoppingTexts, { timeout: 8_000 }).toEqual(["chleb"]);
 });
@@ -691,13 +788,22 @@ test("plan: bez internetu widać zapamiętane tygodnie i komunikat", async ({ pa
   await server.post("/api/plan", { data: { day: mondayIn(2), recipe_id: recipe.id } });
   await login(page);
   // Bieżący i następny tydzień telefon pobiera sam po otwarciu aplikacji
-  await expect.poll(async () => (await offlineData(page, "screen-cache:plan-weeks")) ?? "").toContain("Leczo z planu");
+  const savedPlan = async () => (await offlineData(page, "screen-cache:plan-weeks")) ?? "";
+  await expect.poll(savedPlan).toContain("Leczo z planu");
+  // Zaplanowane przed chwilą z przepisu też, choć Planu nikt nie otwierał
+  await page.getByPlaceholder("Szukaj w przepisach…").fill("naleśniki");
+  await page.locator(".grid .card", { hasText: "Naleśniki" }).first().click();
+  await page.getByRole("button", { name: "Więcej akcji" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Zaplanuj" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Dziś/ }).click();
+  await expect.poll(savedPlan).toContain("Naleśniki");
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Więcej" }).click();
+  await page.getByRole("button", { name: "⋯ Więcej" }).click();
   await page.locator(".sheet-tile", { hasText: "Plan" }).click();
   const next = page.getByRole("button", { name: "Następny tydzień" });
   const notice = page.locator(".box.warning");
   await expect(notice).toHaveText("Brak połączenia - to plan zapamiętany w telefonie.");
+  await expect(page.locator(".plan-day.today")).toContainText("Naleśniki");
   await next.click();
   await expect(page.locator(".plan-day").first()).toContainText("Leczo z planu");
   await expect(notice).toHaveText("Brak połączenia - to plan zapamiętany w telefonie.");
@@ -721,8 +827,7 @@ test("plan: spóźniona odpowiedź nie podmienia innego tygodnia, strzałki na s
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
   // Wolna sieć: tydzień 3 odpowiada dopiero, gdy na ekranie jest już tydzień 4
-  let release = () => {};
-  const late = new Promise<void>((resolve) => (release = resolve));
+  const { late, release } = slowNetwork();
   let answered = false;
   await page.route(`**/api/plan?start=${mondayIn(3)}*`, async (route) => {
     const response = await route.fetch();
@@ -1057,6 +1162,30 @@ test("po wygaśnięciu sesji inna osoba na tym telefonie nie widzi cudzych danyc
   await expect(page.getByRole("button", { name: "Zaloguj" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("chat-messages"))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem("personal-owner"))).toBeNull();
+});
+
+test("wylogowanie zaraz po wyczyszczeniu listy zakupów nie rusza listy następnej osoby", async ({ page, baseURL }) => {
+  const konto = await server.post("/api/auth/accounts", { data: { name: "Zosia", password: "zosia123" } });
+  expect([200, 201, 400, 409]).toContain(konto.status()); // 400/409 = konto już jest
+  const zosia = await request.newContext({ baseURL });
+  expect((await zosia.post("/api/auth/login", { data: { name: "Zosia", password: "zosia123" } })).ok()).toBeTruthy();
+  await zosia.post("/api/shopping/clear", { params: { only_checked: "false" } });
+  await zosia.post("/api/shopping", { data: { text: "kefir" } });
+  await openShopping(page, ["chleb"]);
+  await page.getByRole("button", { name: "Wyczyść listę" }).click();
+  // Od razu, zanim zniknie „Cofnij”
+  await page.getByRole("button", { name: "Więcej" }).click();
+  await page.locator(".sheet-tile", { hasText: "Ustawienia" }).click();
+  await page.getByRole("button", { name: /^Wyloguj/ }).click();
+  await page.getByPlaceholder("Nazwa konta").fill("Zosia");
+  await page.getByPlaceholder("Hasło").fill("zosia123");
+  await page.getByRole("button", { name: "Zaloguj" }).click();
+  await page.getByRole("link", { name: "🛒 Zakupy" }).click();
+  await expect(page.locator(".item-text")).toHaveText(["kefir"]);
+  await page.waitForTimeout(500);
+  expect(((await (await zosia.get("/api/shopping")).json()) as { text: string }[]).map((i) => i.text)).toEqual(["kefir"]);
+  expect(await shoppingTexts()).toEqual([]);
+  await zosia.dispose();
 });
 
 test("ustawienia: numer wersji aplikacji na samym dole", async ({ page }) => {
@@ -1656,7 +1785,13 @@ test("czat: przepis zapisany z rozmowy nie zapisuje się drugi raz po powrocie n
   });
   const { id } = await addRecipe("Owsianka z gruszką", ["100 g płatków owsianych"], ["Gotuj 5 min."]);
   const recipe = { title: "Owsianka z gruszką", description: "", servings: "2 porcje", ingredients: [{ text: "100 g płatków owsianych" }], steps: [{ text: "Gotuj 5 min." }] };
-  await page.route("**/api/chat", (route) => route.fulfill({ json: { text: "Może owsianka?", new_recipe: recipe, recipes: [] } }));
+  const { late, release } = slowNetwork();
+  let questions = 0;
+  await page.route("**/api/chat", async (route) => {
+    if (++questions === 1) return route.fulfill({ json: { text: "Może owsianka?", new_recipe: recipe, recipes: [] } });
+    await late;
+    await route.fulfill({ json: { text: "Tak, także na zimno.", new_recipe: null, recipes: [] } });
+  });
   let saves = 0;
   await page.route("**/api/chat/save", async (route) => {
     saves++;
@@ -1668,10 +1803,18 @@ test("czat: przepis zapisany z rozmowy nie zapisuje się drugi raz po powrocie n
   await page.getByRole("link", { name: "Czat" }).click();
   await page.getByLabel("Wiadomość").fill("Coś na śniadanie");
   await page.getByRole("button", { name: "Wyślij" }).click();
-  await page.getByRole("button", { name: "💾 Zapisz przepis" }).click();
+  const save = page.getByRole("button", { name: "💾 Zapisz przepis" });
+  await expect(save).toBeVisible();
+  // Zapis w trakcie odpowiedzi na następne pytanie
+  await page.getByLabel("Wiadomość").fill("Da się ją zjeść na zimno?");
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await save.click();
   await page.getByRole("link", { name: "Zakupy" }).click();
   await expect(page.getByRole("heading", { name: "Zakupy" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("chat-messages"))).toContain("savedId");
+  release();
   await page.getByRole("link", { name: "Czat" }).click();
+  await expect(page.getByText("Tak, także na zimno.")).toBeVisible();
   const open = page.getByRole("link", { name: "✅ Zapisany - otwórz przepis" });
   await expect(open).toBeVisible();
   await expect(page.getByRole("button", { name: "💾 Zapisz przepis" })).toHaveCount(0);
@@ -2280,12 +2423,25 @@ test("ugotowane: zużyte produkty z „W domu” znikają po zapisaniu (z możli
   await server.put("/api/pantry", { data: { names: ["karkówka", "cebula", "mleko"] } });
   await login(page);
   await page.goto(`/przepis/${found[0].id}`);
+  await expect(page.getByRole("button", { name: "✅ Ugotowane" })).toBeVisible();
+  // Przepis z pamięci telefonu widać od razu, a świeży z serwera przychodzi przy otwartym panelu
+  const { late, release } = slowNetwork();
+  await page.route(`**/api/recipes/${found[0].id}`, async (route) => {
+    await late;
+    await route.continue();
+  });
+  await page.reload();
   await page.getByRole("button", { name: "✅ Ugotowane" }).click();
   const sheet = page.getByRole("dialog", { name: "Jak wyszło?" });
   await sheet.getByText("Zużyte z „W domu” (2/2)").click();
   await page.screenshot({ path: "test-results/ugotowane-zuzyte.png" });
   // Cebula jednak została - odznaczamy
   await sheet.getByLabel("cebula").uncheck();
+  await expect(sheet.getByText("Zużyte z „W domu” (1/2)")).toBeVisible();
+  const fresh = page.waitForResponse(`**/api/recipes/${found[0].id}`);
+  release();
+  await fresh;
+  await page.waitForTimeout(300);
   await expect(sheet.getByText("Zużyte z „W domu” (1/2)")).toBeVisible();
   await sheet.getByRole("button", { name: "✅ Zapisz" }).click();
   await expect(page.getByRole("status")).toContainText("Z „W domu” znika: karkówka");
@@ -2343,6 +2499,8 @@ test("przepis: przelicznik formy (tortownica 24 cm zamiast 26)", async ({ page }
   await page.getByRole("button", { name: "4 porcje" }).click();
   const sheet = page.getByRole("dialog", { name: "Przelicz na formę" });
   await expect(sheet.getByPlaceholder("np. 28")).toHaveValue("26");
+  // Formularz na całą szerokość panelu, a nie w jednej z trzech kolumn
+  expect((await sheet.locator(".pan-form").boundingBox())!.width).toBeGreaterThan(300);
   await sheet.getByPlaceholder("np. 24").fill("24");
   await expect(sheet.getByPlaceholder("drugi bok").first()).toBeVisible();
   await expect(sheet.getByText("Składniki × 0,85")).toBeVisible();
