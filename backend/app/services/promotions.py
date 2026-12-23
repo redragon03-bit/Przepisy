@@ -103,7 +103,7 @@ def _parse_date(value: str | None) -> date | None:
         return None
 
 
-_DM = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?!\d|\s*zł)"
+_DM = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?!\d|\s*(?:zł|kg|g|l|ml|%)(?!\w))"
 # Przed datą bywa dzień tygodnia: "od czwartku 17.12 do środy 23.12"
 _OD, _DO = (rf"\b{word}\s+(?:[^\W\d_]+\.?\s+)?{_DM}" for word in ("od", "do"))
 # "02.11-07.11", "02.11.2026 - 07.11.2026"; podgląd (?=...), żeby w "od 12.12 - 12.12-02.01"

@@ -161,6 +161,21 @@ def test_usunieta_nie_wraca_gdy_ktos_synchronizuje(client, home_assistant, monke
     assert home_assistant.items == []
 
 
+def test_odznaczona_w_trakcie_usuwania_kupionych_zostaje(client, home_assistant, monkeypatch):  # noqa: F811
+    mleko, chleb = dodaj_z_ha(client, "mleko", "chleb")
+    for item in (mleko, chleb):
+        client.patch(f"/api/shopping/{item['id']}", json={"checked": True})
+
+    def w_trakcie(changes):
+        with SessionLocal() as db:
+            db.query(ShoppingItem).filter_by(id=mleko["id"]).update({"checked": False})
+            db.commit()
+
+    monkeypatch.setattr(shopping, "update_in_home_assistant", w_trakcie)
+    assert client.post("/api/shopping/clear").status_code == 204
+    assert [i["text"] for i in client.get("/api/shopping").json()] == ["mleko"]
+
+
 def test_odhaczenie_i_nowa_nazwa_naraz(client, home_assistant):  # noqa: F811
     item, = dodaj_z_ha(client, "chleb")
     client.patch(f"/api/shopping/{item['id']}", json={"checked": True, "text": "bułki"})
@@ -269,6 +284,7 @@ def test_daty_z_naglowka_gazetki():
     assert promotions.parse_dates("Od pon. 21.12 do śr. 23.12", DZIS) == (date(2026, 12, 21), date(2026, 12, 23))
     assert promotions.parse_dates("Hity od 12.12, katalog do środy 23.12", DZIS) == (
         date(2026, 12, 12), date(2026, 12, 23))
+    assert promotions.parse_dates("Hity od 12.12, paczki do 1.5 kg", DZIS) == (date(2026, 12, 12), None)
     assert promotions.parse_dates("Od 10.99 zł do 20.12 zł", DZIS) == (None, None)
 
 

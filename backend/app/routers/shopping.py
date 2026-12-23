@@ -244,7 +244,8 @@ def delete_item(item_id: int, db: Session = Depends(get_db), user: CurrentUser =
     # zniknęła najpierw z bazy, synchronizacja w tym czasie dopisałaby ją z HA od nowa
     if item.ha_text:
         shopping.update_in_home_assistant([(item.ha_text, "remove")])
-    db.query(ShoppingItem).filter_by(id=item_id).delete()
+    # Tekst w warunku, bo SQLite daje numer skasowanej pozycji następnej dopisanej
+    db.query(ShoppingItem).filter_by(id=item_id, text=item.text).delete()
     db.commit()
     _publish(user)
 
@@ -264,8 +265,8 @@ def clear(only_checked: bool = True, db: Session = Depends(get_db), user: Curren
     if not only_checked:
         # Cała lista wyczyszczona - plan można znów dodać do zakupów
         db.query(MealPlanEntry).filter(owned(MealPlanEntry.user_id, user)).update({"in_shopping": False})
-    # Tylko pozycje z początku: dopisane, gdy czekaliśmy na HA, zostają
-    db.query(ShoppingItem).filter(ShoppingItem.id.in_([i.id for i in items])).delete()
+    # Tylko pozycje z początku: dopisane albo odznaczone, gdy czekaliśmy na HA, zostają
+    query.filter(ShoppingItem.id.in_([i.id for i in items])).delete()
     db.commit()
     _publish(user)
 
