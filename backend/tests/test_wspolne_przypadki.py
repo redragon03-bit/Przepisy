@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services.ingredients import similar
 from app.services.matching import in_stock, same_product
 from app.services.promotions import details_fit, matches, name_fits
 from app.services.shopping import scale_text
@@ -19,6 +20,12 @@ CASES = json.loads((Path(__file__).parents[2] / "testdata" / "wspolne-przypadki.
 @pytest.mark.parametrize("case", CASES["w_domu"], ids=lambda c: f"{c['w_domu']}->{c['skladnik']}")
 def test_w_domu(case):
     assert in_stock(case["w_domu"], case["skladnik"], case.get("zawsze", [])) is case["jest"]
+
+
+@pytest.mark.parametrize("case", CASES["podobne_nazwy"], ids=lambda c: f"{c['a']}~{c['b']}")
+def test_podobne_nazwy(case):
+    assert similar(case["a"], case["b"]) is case["podobne"]
+    assert similar(case["b"], case["a"]) is case["podobne"]
 
 
 @pytest.mark.parametrize("case", CASES["porcje"], ids=lambda c: f"{c['tekst']}x{c['razy']}")

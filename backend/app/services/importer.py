@@ -7,6 +7,7 @@ z zapytania HTTP jest już wtedy zamknięta.
 
 import logging
 import shutil
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -29,9 +30,33 @@ def _pick(urls: list[str], index: int | None) -> str | None:
     return urls[index]
 
 
+@dataclass
+class RecipePhotos:
+    """Nazwy zapisanych już plików: zdjęcie główne i zdjęcia kolejnych kroków (None = bez zdjęcia)."""
+
+    main: str | None = None
+    steps: list[str | None] = field(default_factory=list)
+
+
+def load_photos(data: ai.AiRecipe, image_sources: list, load_image) -> RecipePhotos:
+    """Pobiera zdjęcia wskazane przez AI. `load_image(źródło)` zwraca nazwę zapisanego pliku albo None.
+
+    Wołać przed zapisem do bazy: pobieranie trwa nieraz kilkanaście sekund, a rozpoczęty zapis
+    blokuje w SQLite wszystkie inne (np. odhaczenie zakupów).
+    """
+    main = _pick(image_sources, data.main_image_index)
+    photos = RecipePhotos(main=load_image(main) if main is not None else None)
+    for step in data.steps:
+        source = _pick(image_sources, step.image_index)
+        # To samo zdjęcie co główne nie powtarza się przy kroku
+        photos.steps.append(load_image(source) if source is not None and source != main else None)
+    return photos
+
+
 def save_ai_recipe(db: Session, data: ai.AiRecipe, source_type: str, source_url: str,
-                    image_sources: list, load_image) -> Recipe:
-    """Zapisuje przepis od AI. `load_image(źródło)` zwraca nazwę zapisanego pliku albo None."""
+                   photos: RecipePhotos | None = None) -> Recipe:
+    """Zapisuje przepis od AI. `photos` - gotowe pliki z load_photos; None = przepis bez zdjęć."""
+    photos = photos or RecipePhotos()
     recipe = Recipe(
         title=data.title or "Przepis bez nazwy",
         description=data.description,
@@ -47,8 +72,7 @@ def save_ai_recipe(db: Session, data: ai.AiRecipe, source_type: str, source_url:
         fat=data.fat,
         carbs=data.carbs,
     )
-    main = _pick(image_sources, data.main_image_index)
-    recipe.image = load_image(main) if main is not None else None
+    recipe.image = photos.main
     # Składniki tej samej sekcji razem, nawet gdy AI je przemiesza (np. "Sos" tylko raz)
     first: dict[str, int] = {}
     for item in data.ingredients:
@@ -65,9 +89,7 @@ def save_ai_recipe(db: Session, data: ai.AiRecipe, source_type: str, source_url:
             ingredient=get_or_create_ingredient(db, item.name),
         ))
     for position, step in enumerate(data.steps):
-        source = _pick(image_sources, step.image_index)
-        # To samo zdjęcie co główne nie powtarza się przy kroku
-        image = load_image(source) if source is not None and source != main else None
+        image = photos.steps[position] if position < len(photos.steps) else None
         recipe.steps.append(Step(position=position, text=step.text, image=image,
                                  section=step.section.strip()[:100]))
     set_categories(db, recipe, data.categories)
@@ -191,6 +213,13 @@ def _run(job_id: int, work) -> None:
             _fail(db, job_id, started_at, "Nie udało się odczytać przepisu – spróbuj ponownie.")
 
 
+def _save_all(db: Session, found: list[ai.AiRecipe], source_type: str, source_url: str,
+              image_sources: list, load_image) -> list[Recipe]:
+    """Najpierw zdjęcia wszystkich przepisów, potem jeden krótki zapis - baza nie czeka na internet."""
+    photos = [load_photos(data, image_sources, load_image) for data in found]
+    return [save_ai_recipe(db, data, source_type, source_url, p) for data, p in zip(found, photos, strict=True)]
+
+
 def _import_url(db: Session, job: ImportJob) -> list[Recipe]:
     if video.is_video_url(job.source):
         if not get_settings().ai_enabled:
@@ -202,10 +231,8 @@ def _import_url(db: Session, job: ImportJob) -> list[Recipe]:
     if get_settings().ai_enabled:
         # Każdy przepis dostaje własne kopie zdjęć, żeby usunięcie jednego
         # przepisu nie skasowało zdjęcia drugiemu
-        return [
-            save_ai_recipe(db, data, "url", job.source, page.image_urls, images.download_image)
-            for data in ai.recipes_from_page(page, category_names(db))
-        ]
+        return _save_all(db, ai.recipes_from_page(page, category_names(db)), "url", job.source,
+                         page.image_urls, images.download_image)
     if page.recipe:
         return [_save_scraped_recipe(db, page.recipe, job.source)]
     raise ai.AiError(
@@ -223,10 +250,8 @@ def _import_images(db: Session, job: ImportJob) -> list[Recipe]:
     if not folder.exists():
         raise ai.AiError("Zdjęcia z tego importu już nie istnieją - wgraj je jeszcze raz.")
     raw = [f.read_bytes() for f in sorted(folder.iterdir())]
-    recipes = [
-        save_ai_recipe(db, data, "image", "", raw, images.save_image_bytes)
-        for data in ai.recipes_from_images([images.image_for_ai(b) for b in raw], category_names(db))
-    ]
+    found = ai.recipes_from_images([images.image_for_ai(b) for b in raw], category_names(db))
+    recipes = _save_all(db, found, "image", "", raw, images.save_image_bytes)
     # Zdjęcia usuwamy dopiero po udanym imporcie, żeby nieudany dało się ponowić
     shutil.rmtree(folder, ignore_errors=True)
     return recipes
@@ -243,7 +268,7 @@ def _import_text(db: Session, job: ImportJob) -> list[Recipe]:
     if not file.exists():
         raise ai.AiError("Tekst z tego importu już nie istnieje - wklej go jeszcze raz.")
     recipes = [
-        save_ai_recipe(db, data, "text", "", [], lambda source: None)
+        save_ai_recipe(db, data, "text", "")
         for data in ai.recipes_from_text(file.read_text(encoding="utf-8"), category_names(db))
     ]
     shutil.rmtree(file.parent, ignore_errors=True)

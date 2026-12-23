@@ -146,7 +146,7 @@ def _find_image(recipe_id: int) -> None:
 def save(data: ChatSaveIn, background: BackgroundTasks, db: Session = Depends(get_db),
          user: CurrentUser = Depends(current_user)):
     """Zapisuje przepis wymyślony przez AI; zdjęcie szukamy w tle."""
-    recipe = importer.save_ai_recipe(db, data.recipe, "ai", "", [], lambda _source: None)
+    recipe = importer.save_ai_recipe(db, data.recipe, "ai", "")
     recipe.created_by = user.id
     db.commit()
     background.add_task(_find_image, recipe.id)

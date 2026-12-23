@@ -64,6 +64,9 @@ AI_ALIASES = {"claude": "anthropic", "grok": "xai", "google": "gemini"}
 
 # Modele używane, gdy ten z ustawień zostanie wycofany przez dostawcę
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+# Domyślny model Groq nie czyta zdjęć - te wysyłamy do osobnego modelu (najwyżej 3 zdjęcia naraz)
+GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
+GROQ_MAX_IMAGES = 3
 DEFAULT_MISTRAL_MODEL = "mistral-small-latest"
 DEFAULT_XAI_MODEL = "grok-4-1-fast-non-reasoning"
 
@@ -99,8 +102,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-flash-latest"
     # Model próbowany, gdy główny jest przeciążony. Puste = bez zapasowego.
     gemini_fallback_model: str = "gemini-flash-lite-latest"
-    # Groq - darmowy klucz z https://console.groq.com (bez karty). Darmowe modele nie czytają
-    # obrazków, więc zdjęcia przepisów obsługują Gemini i Mistral.
+    # Groq - darmowy klucz z https://console.groq.com (bez karty). Zdjęcia czyta osobny
+    # model (GROQ_VISION_MODEL), niezależnie od groq_model.
     groq_api_key: str = ""
     groq_model: str = DEFAULT_GROQ_MODEL
     # Grok (xAI) - klucz z https://console.x.ai. Model wycofany przez xAI zastępujemy

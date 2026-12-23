@@ -496,16 +496,18 @@ def create_variant(recipe_id: int, data: VariantIn, db: Session = Depends(get_db
         answer = ai.variant(recipe_text(recipe), data.wish)
     except ai.AiError as exc:
         raise HTTPException(502, str(exc)) from exc
-    variant = importer.save_ai_recipe(db, answer.recipe, "ai", "", [], lambda _source: None)
-    variant.variant_name = answer.name.strip()[:100] or data.wish.strip()[:100]
-    variant.parent = main
-    variant.created_by = user.id
-    variant.source_url = recipe.source_url
+    # Zdjęcie przed zapisem przepisu: rozpoczęty zapis blokuje bazę innym
+    photos = importer.RecipePhotos()
     if recipe.image:
         # Własna kopia zdjęcia - usunięcie jednego przepisu nie kasuje zdjęcia drugiemu
         original = get_settings().images_dir / recipe.image
         if original.exists():
-            variant.image = images.save_image_bytes(original.read_bytes())
+            photos.main = images.save_image_bytes(original.read_bytes())
+    variant = importer.save_ai_recipe(db, answer.recipe, "ai", "", photos)
+    variant.variant_name = answer.name.strip()[:100] or data.wish.strip()[:100]
+    variant.parent = main
+    variant.created_by = user.id
+    variant.source_url = recipe.source_url
     db.commit()
     return to_out(variant, Marks(db, user))
 

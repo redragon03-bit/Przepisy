@@ -190,9 +190,14 @@ def thumbnail(filename: str) -> Path | None:
         source = settings.images_dir / filename
         if not source.exists():
             return None
-        partial = thumb.with_suffix(".part")
-        partial.write_bytes(_to_jpeg(source.read_bytes(), THUMB_SIZE))
-        partial.replace(thumb)  # dwa równoczesne zapytania nie zobaczą połowy pliku
+        # Każde zapytanie ma własny plik roboczy: kilka naraz o tę samą miniaturę nie zabiera go sobie
+        # nawzajem, a gotowa pojawia się od razu w całości
+        partial = thumb.with_name(f"{thumb.stem}-{uuid.uuid4().hex}.part")
+        try:
+            partial.write_bytes(_to_jpeg(source.read_bytes(), THUMB_SIZE))
+            partial.replace(thumb)
+        finally:
+            partial.unlink(missing_ok=True)
     return thumb
 
 

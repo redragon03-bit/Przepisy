@@ -8,7 +8,14 @@ import re
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from ...config import DEFAULT_GROQ_MODEL, DEFAULT_MISTRAL_MODEL, DEFAULT_XAI_MODEL, get_settings
+from ...config import (
+    DEFAULT_GROQ_MODEL,
+    DEFAULT_MISTRAL_MODEL,
+    DEFAULT_XAI_MODEL,
+    GROQ_MAX_IMAGES,
+    GROQ_VISION_MODEL,
+    get_settings,
+)
 from .. import usage
 from .base import AiError, Content, _limit, _timeout
 
@@ -48,6 +55,11 @@ def _ask_openai_style(name: str, url: str, api_key: str, model: str, default_mod
     if model.startswith("openai/gpt-oss"):
         # Model "myśli" przed odpowiedzią; do przepisów wystarczy krótko
         body["reasoning_effort"] = "low"
+    if model == GROQ_VISION_MODEL:
+        body["reasoning_effort"] = "none"
+        # Darmowy limit to 8 tys. tokenów na minutę, a jedno zdjęcie to 2 tys. - na odpowiedź zostaje mniej
+        images = sum(not isinstance(item, str) for item in content)
+        body["max_tokens"] = min(body["max_tokens"], 3000 if images == 1 else 2000)
     try:
         response = httpx.post(url, timeout=_timeout() or 180, headers={"Authorization": f"Bearer {api_key}"}, json=body)
     except httpx.TimeoutException as exc:
@@ -56,6 +68,8 @@ def _ask_openai_style(name: str, url: str, api_key: str, model: str, default_mod
         raise AiError(f"Brak połączenia z {name}.") from exc
     if response.status_code in (401, 403):
         raise AiError(f"Nieprawidłowy klucz API {name}.")
+    if response.status_code == 402:
+        raise AiError(f"Konto {name} nie ma aktywnego planu - włącz go albo usuń klucz z ustawień dodatku.")
     if response.status_code in (400, 404) and "model" in response.text and (
             "not_found" in response.text or "does not exist" in response.text or "decommissioned" in response.text):
         # Dostawca wycofał model ustawiony w dodatku - używamy aktualnego domyślnego
@@ -67,6 +81,8 @@ def _ask_openai_style(name: str, url: str, api_key: str, model: str, default_mod
         if replacement:
             log.warning("%s: model %s niedostępny - używam %s", name, model, replacement)
             return _ask_openai_style(name, url, api_key, replacement, replacement, content, system, schema)
+        if model == GROQ_VISION_MODEL:  # tego modelu nie ustawia się w dodatku
+            raise AiError(f"{name} nie ma już modelu do czytania zdjęć.")
         raise AiError(f"{name} nie ma już modelu {model} - zmień model w ustawieniach dodatku.")
     if response.status_code == 413:
         raise AiError(f"Zapytanie jest za duże dla darmowego limitu {name}.")
@@ -94,8 +110,14 @@ def _ask_openai_style(name: str, url: str, api_key: str, model: str, default_mod
 
 def _ask_groq(content: Content, system: str, schema: type[BaseModel]) -> BaseModel:
     settings = get_settings()
+    model, default = settings.groq_model, DEFAULT_GROQ_MODEL
+    images = sum(not isinstance(item, str) for item in content)
+    if images > GROQ_MAX_IMAGES:
+        raise AiError(f"Groq czyta najwyżej {GROQ_MAX_IMAGES} zdjęcia naraz.")
+    if images:
+        model = default = GROQ_VISION_MODEL
     return _ask_openai_style("Groq", "https://api.groq.com/openai/v1/chat/completions",
-                             settings.groq_api_key, settings.groq_model, DEFAULT_GROQ_MODEL, content, system, schema)
+                             settings.groq_api_key, model, default, content, system, schema)
 
 
 def _ask_mistral(content: Content, system: str, schema: type[BaseModel]) -> BaseModel:

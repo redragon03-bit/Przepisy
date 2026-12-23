@@ -78,10 +78,29 @@ def find_ingredient(db: Session, name: str) -> Ingredient | None:
     return next((i for i in sorted(candidates, key=lambda i: i.id) if similar(name, i.name)), None)
 
 
+# Inne produkty, które różnią się od podstawowego tylko końcówką: "cukierki" to nie "cukier", "oliwki"
+# to nie "oliwa". Początki wyrazów bez ogonków; formy jednego produktu w jednej grupie.
+# Ta sama lista jest w aplikacji (similar.ts: OTHER_PRODUCTS).
+_OTHER_PRODUCTS = [
+    ("cukierk", "cukierek"), ("oliwk", "oliwek"), ("olejek", "olejk"), ("kaszank", "kaszanek"),
+    ("fasolk", "fasolek"), ("smietank", "smietanek"), ("salatk", "salatek"),
+    ("ciastk", "ciastek"), ("czekoladk", "czekoladek"), ("herbatnik",), ("makaronik",),
+    ("pasztecik",),
+]
+
+
+def _other_product(word: str) -> int | None:
+    return next((i for i, starts in enumerate(_OTHER_PRODUCTS) if word.startswith(starts)), None)
+
+
 def similar_word(a: str, b: str) -> bool:
     """Ten sam wyraz w innej formie: 'pomidor' i 'pomidory', 'jajko' i 'jajka' (bez ogonków)."""
     if a == b:
         return True
+    return _other_product(a) == _other_product(b) and _same_start(a, b)
+
+
+def _same_start(a: str, b: str) -> bool:
     common = 0
     while common < min(len(a), len(b)) and a[common] == b[common]:
         common += 1
@@ -146,7 +165,8 @@ def same_product(a: str, b: str) -> bool:
     if similar(a, b):
         return True
     words_a, words_b = _words(a), _words(b)
-    return not any(similar_word(x, y) for x in words_a for y in words_b)
+    # _same_start, nie similar_word: "fasola" i "fasolka" to różne produkty, a nie synonimy
+    return not any(x == y or _same_start(x, y) for x in words_a for y in words_b)
 
 
 def split_different(group: list[str]) -> list[list[str]]:

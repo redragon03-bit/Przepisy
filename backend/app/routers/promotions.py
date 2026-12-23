@@ -1,7 +1,7 @@
 """API promocji z gazetek: lista produktów w promocji, przepisy z nimi i pomysły od AI."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -135,7 +135,9 @@ def promo_image(promo_id: int, db: Session = Depends(get_db)):
 @router.get("/status", response_model=PromoStatus)
 def get_status(db: Session = Depends(get_db)):
     """Kiedy ostatnio sprawdzaliśmy gazetki i które udało się odczytać."""
-    leaflets = db.query(PromoLeaflet).order_by(PromoLeaflet.store, PromoLeaflet.valid_from).all()
+    today = date.today()
+    leaflets = [lf for lf in db.query(PromoLeaflet).order_by(PromoLeaflet.store, PromoLeaflet.valid_from)
+                if not promotions.expired(lf, today)]
     status = promotions.status
     return PromoStatus(
         stores=[promotions.STORE_NAMES.get(s, s.capitalize()) for s in promotions.configured_stores()],

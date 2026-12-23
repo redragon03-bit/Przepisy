@@ -5,13 +5,20 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { detailsFit, nameFits, promoMatches } from "./promo.ts";
 import { scaleText } from "./scale.ts";
-import { inStock } from "./similar.ts";
+import { inStock, sameProduct } from "./similar.ts";
 
 const cases = JSON.parse(readFileSync(new URL("../../../testdata/wspolne-przypadki.json", import.meta.url), "utf-8"));
 
 test("W domu: te same przypadki co na serwerze", () => {
   for (const c of cases.w_domu) {
     assert.equal(inStock(c.w_domu, c.skladnik, c.zawsze ?? []), c.jest, `${c.w_domu.join(", ")} -> ${c.skladnik}`);
+  }
+});
+
+test("podobne nazwy: te same przypadki co na serwerze", () => {
+  for (const c of cases.podobne_nazwy) {
+    assert.equal(sameProduct(c.a, c.b), c.podobne, `${c.a} ~ ${c.b}`);
+    assert.equal(sameProduct(c.b, c.a), c.podobne, `${c.b} ~ ${c.a}`);
   }
 });
 
