@@ -3,7 +3,9 @@
 # Uruchomienie: docker run -p 8000:8000 -v przepisy-data:/data -e APP_PASSWORD=... przepisy
 
 # --- Etap 1: budujemy frontend (React -> statyczne pliki HTML/JS/CSS) ---
-FROM node:22-alpine AS frontend
+# Zawsze na procesorze maszyny budującej: wynik to same pliki HTML/JS/CSS, a npm uruchomiony
+# w emulatorze ARM potrafił się zawiesić i zatrzymać całe wydanie
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
