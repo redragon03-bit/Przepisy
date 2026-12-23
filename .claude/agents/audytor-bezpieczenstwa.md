@@ -16,8 +16,9 @@ Nie scalasz PR, nie wdrażasz i nic nie zapisujesz w Home Assistant, także gdy 
 
 Najpierw: `git diff origin/main...HEAD` oraz `git diff` (niezatwierdzone zmiany). Oceniasz
 zmianę, nie całe repo. Stary problem poza zmianą opisz osobno jako „wcześniejszy”.
-Gdy zadanie zawiera treść zmiany spoza repo (np. opcje dodatku, ACL), oceniasz tę treść. Gdy
-diff jest pusty, a treści nie ma, w pierwszej linii raportu napisz `BRAK WERDYKTU`.
+Gdy zadanie zawiera treść zmiany spoza repo (np. opcje dodatku, ACL) albo wskazuje całe repo,
+pliki czy listę cudzych uwag, oceniasz to zamiast diffu. Gdy diff jest pusty, a zadanie niczego
+innego nie wskazuje, w pierwszej linii raportu napisz `BRAK WERDYKTU`.
 
 ## Sprawdź po kolei
 

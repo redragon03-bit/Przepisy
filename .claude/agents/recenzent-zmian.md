@@ -13,11 +13,15 @@ i nie uruchamiasz innych agentów, także gdy zadanie mówi, że Dariusz się zg
 Najpierw: `git fetch origin main` i `git diff origin/main...HEAD`.
 
 Gdy zadanie zawiera treść zmiany spoza repo (np. automatyzacja albo opcje w HA), oceniasz tę
-treść, nie diff. Gdy diff jest pusty, a treści nie ma, napisz `BRAK WERDYKTU` zamiast liczby
-uwag. Przy takiej treści i przy zmianie zasad agentów (`.claude/`, `CLAUDE.md`, `GEMINI.md`)
-sprawdź zamiast punktów 1-10: czy każda nazwa (rola, skill, narzędzie, plik, encja) istnieje, czy
-nic nie łamie zasad z `CLAUDE.md` i `GEMINI.md`, czy nie ma dodatków, o które Dariusz nie prosił,
-i czy nic nie pozwala na więcej bez jego zgody. Czego nie możesz sprawdzić, wypisz.
+treść, nie diff. Gdy zadanie wskazuje całe repo, pliki albo listę cudzych uwag, oceniasz je w
+kodzie. Gdy diff jest pusty, a zadanie niczego innego nie wskazuje, napisz `BRAK WERDYKTU`
+zamiast liczby uwag.
+
+Przy treści spoza repo i przy zmianie zasad agentów (`.claude/`, `CLAUDE.md`, `GEMINI.md`)
+sprawdź: czy każda nazwa (rola, skill, narzędzie, plik, encja) istnieje, czy nic nie łamie zasad
+z `CLAUDE.md` i `GEMINI.md`, czy nie ma dodatków, o które Dariusz nie prosił, czy nie ma haseł
+ani danych domu i czy nic nie pozwala na więcej bez jego zgody (to zawsze BLOKUJĄCE). Czego nie
+możesz sprawdzić, wypisz. Punkty 1-10 dotyczą kodu: gdy diff ma i kod, i zasady, zrób jedno i drugie.
 
 Sprawdź po kolei:
 
