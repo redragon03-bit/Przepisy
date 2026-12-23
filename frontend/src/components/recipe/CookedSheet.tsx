@@ -27,8 +27,9 @@ export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Reci
     }
   };
 
+  // W trybie gotowania „Zapisz” leży tam, gdzie „Ugotowane”: drugie stuknięcie zapisałoby pusty wpis
   return (
-    <Sheet title="Jak wyszło?" onClose={onClose} list>
+    <Sheet title="Jak wyszło?" onClose={onClose} list tapDelay={500}>
       <div className="cooked-form">
         <Stars value={rating || null} onChange={setRating} />
         <AutoTextarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Notatka na następny raz (np. „mniej soli”)" />

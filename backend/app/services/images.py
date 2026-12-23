@@ -55,14 +55,14 @@ def save_image_bytes(data: bytes) -> str:
 # miniatury na adres pełnej wersji: (wzorzec, zamiana).
 _BIGGER = [
     # WordPress: zdjecie-300x200.jpg -> zdjecie.jpg
-    (re.compile(r"-\d{2,4}x\d{2,4}(\.(?:jpe?g|png|webp))(?=$|\?)", re.I), r"\1"),
+    (re.compile(r"-\d{2,4}x\d{2,4}(\.(?:jpe?g|png|webp|avif))(?=$|\?)", re.I), r"\1"),
     # WordPress/Jetpack i wiele CDN: ?w=300, ?resize=300,200, ?fit=300,200
     (re.compile(r"([?&])(?:w|width|resize|fit|h|height)=[^&]*&?", re.I), r"\1"),
     # Blogger/Google: /s320/ albo =s320 / =w400-h300 -> pełny rozmiar
     (re.compile(r"/s\d{2,4}(-c)?/"), "/s1600/"),
     (re.compile(r"=(?:s|w)\d{2,4}(?:-h\d{2,4})?(?:-[a-z0-9-]+)?$"), "=s1600"),
     # Wix: /v1/fill/w_300,h_200,.../plik.jpg -> oryginał
-    (re.compile(r"(\.(?:jpe?g|png|webp))/v1/.*$", re.I), r"\1"),
+    (re.compile(r"(\.(?:jpe?g|png|webp|avif))/v1/.*$", re.I), r"\1"),
 ]
 
 

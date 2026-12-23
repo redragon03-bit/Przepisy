@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 // Ile trzeba przeciągnąć w dół (px), żeby panel się zamknął
@@ -7,10 +7,19 @@ const CLOSE_AT = 80;
 // Panel wysuwany od dołu ekranu (jak "Więcej" na pasku zakładek). Stuknięcie obok albo
 // przeciągnięcie panelu w dół zamyka. Zamiast wielu przycisków na ekranie rzadziej
 // używane akcje chowamy w takim panelu.
-export default function Sheet({ title, onClose, children, list, className }: { title?: string; onClose: () => void; children: ReactNode; list?: boolean; className?: string }) {
+// `tapDelay` (ms): przez tyle po otwarciu panel nie przyjmuje stuknięć. Potrzebne, gdy jego przycisk pojawia się
+// pod palcem, dokładnie tam, gdzie był przycisk otwierający - podwójne stuknięcie wcisnęłoby oba.
+export default function Sheet({ title, onClose, children, list, className, tapDelay }: { title?: string; onClose: () => void; children: ReactNode; list?: boolean; className?: string; tapDelay?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const [waiting, setWaiting] = useState(!!tapDelay);
+
+  useEffect(() => {
+    if (!tapDelay) return;
+    const timer = setTimeout(() => setWaiting(false), tapDelay);
+    return () => clearTimeout(timer);
+  }, [tapDelay]);
 
   useEffect(() => {
     const sheet = ref.current;
@@ -70,7 +79,7 @@ export default function Sheet({ title, onClose, children, list, className }: { t
 
   // Do <body>, żeby panel nie dziedziczył powiększenia treści przepisu (usePinchZoom) ani przesunięć rodzica
   return createPortal(
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={`sheet-backdrop ${waiting ? "waiting" : ""}`} onClick={onClose}>
       <div ref={ref} className={`sheet ${list ? "sheet-list" : ""} ${className ?? ""}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         {title && <p className="sheet-title">{title}</p>}
         {children}

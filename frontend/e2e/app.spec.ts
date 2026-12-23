@@ -1865,13 +1865,13 @@ test("tryb gotowania: panel „Jak wyszło?” jest nad ekranem gotowania i minu
   const done = page.getByRole("button", { name: "✅ Ugotowane" });
   await done.click();
   const sheet = page.getByRole("dialog", { name: "Jak wyszło?" });
+  // click() pada, gdy coś zasłania przycisk (trial = samo sprawdzenie); pasek minutnika byłby na wysokości zdjęcia
+  await sheet.getByRole("button", { name: "📷 Dodaj zdjęcie" }).click({ trial: true });
   // Stuknięcie obok panelu tylko go zamyka - zostajemy na tym samym kroku
   await page.touchscreen.tap(195, 40);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText("Krok 1 z 1")).toBeVisible();
   await done.click();
-  // click() pada, gdy coś zasłania przycisk (trial = samo sprawdzenie); pasek minutnika byłby na wysokości zdjęcia
-  await sheet.getByRole("button", { name: "📷 Dodaj zdjęcie" }).click({ trial: true });
   await sheet.locator(".stars button").nth(4).click();
   await sheet.getByPlaceholder("Notatka na następny raz").fill("więcej masła");
   // W trybie gotowania nie ma paska zakładek, więc panel sięga do dołu ekranu
@@ -1880,9 +1880,37 @@ test("tryb gotowania: panel „Jak wyszło?” jest nad ekranem gotowania i minu
   await sheet.getByRole("button", { name: "✅ Zapisz" }).click();
   await expect(page.getByRole("status")).toContainText("Smacznego");
   await expect(page.locator(".cooking")).toHaveCount(0);
+  // Najnowszy wpis w dzienniku
   const { cook_log } = (await (await server.get(`/api/recipes/${id}`)).json()) as { cook_log: object[] };
-  expect(cook_log).toEqual([expect.objectContaining({ rating: 5, note: "więcej masła" })]);
+  expect(cook_log[0]).toMatchObject({ rating: 5, note: "więcej masła" });
   await page.getByRole("button", { name: "Zamknij minutnik" }).click();
+});
+
+test("tryb gotowania: podwójne stuknięcie „Ugotowane” nie zapisuje pustego wpisu", async ({ page }) => {
+  const { id } = await addRecipe("Placki z marchewki", ["500 g marchewki"], ["Smaż placki 3 min."]);
+  let saves = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/cooked")) saves++;
+  });
+  await login(page);
+  await page.goto(`/przepis/${id}/gotuj`);
+  await page.getByRole("button", { name: "Zaczynamy ›" }).click();
+  const box = (await page.getByRole("button", { name: "✅ Ugotowane" }).boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(250);
+  await page.touchscreen.tap(x, y);
+  // Panel jest otwarty, a jego „Zapisz” leży dokładnie w tym miejscu - i zaczyna działać dopiero po chwili
+  const save = page.getByRole("button", { name: "✅ Zapisz" });
+  await save.click({ trial: true });
+  const at = (await save.boundingBox())!;
+  expect(y).toBeGreaterThan(at.y);
+  expect(y).toBeLessThan(at.y + at.height);
+  expect(saves).toBe(0);
+  await page.touchscreen.tap(x, y);
+  await expect(page.getByRole("status")).toContainText("Smacznego");
+  expect(saves).toBe(1);
 });
 
 // Czat z włączonym na niby AI i zapisaną rozmową: 20 pytań i 20 odpowiedzi

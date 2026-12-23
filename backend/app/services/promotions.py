@@ -584,7 +584,7 @@ def read_pages(limit: int = PAGES_PER_NIGHT) -> int:
                 status.progress = f"{leaflet.store}: strona {number} ({read + 1}/{len(order)})"
                 try:
                     jpeg = image_for_ai(fetch_image(url))
-                except (FetchError, OSError) as exc:
+                except Exception as exc:  # nie tylko OSError: zepsuty AVIF to RuntimeError. Pomijamy samą tę stronę
                     log.warning("Strona %s gazetki %s: %s", number, leaflet.title, exc)
                     leaflet.pages.append(PromoPage(number=number, status="failed"))
                     db.commit()

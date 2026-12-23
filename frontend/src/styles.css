@@ -1345,6 +1345,11 @@ body:has(.chat-input) .back-to-top {
   animation: fade-in 0.15s;
 }
 
+/* Panel jeszcze nie przyjmuje stuknięć (tapDelay w components/Sheet.tsx) */
+.sheet-backdrop.waiting {
+  pointer-events: none;
+}
+
 /* Tryb gotowania zakrywa cały ekran (z-index 20, jego minutniki 25): panel „Jak wyszło?” musi być
    nad nim, a że nie ma tam paska zakładek, sięga do samego dołu */
 body:has(.cooking) .sheet-backdrop {
