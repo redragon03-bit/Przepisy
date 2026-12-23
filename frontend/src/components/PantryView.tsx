@@ -36,6 +36,8 @@ export default function PantryView({ receipts, owner, onCount }: { receipts: boo
     forgetPantry();
   };
 
+  const refreshStaples = () => api.listIngredients("", true).then(setStaples, () => undefined);
+
   useEffect(() => {
     // Najpierw odhaczenia z listy zakupów, które jeszcze nie doszły do serwera - to one zasilają spiżarnię
     sendChanges()
@@ -80,8 +82,6 @@ export default function PantryView({ receipts, owner, onCount }: { receipts: boo
     const list = await run(() => api.renamePantryItem(item.name, name));
     if (list) setItems(list);
   };
-
-  const refreshStaples = () => api.listIngredients("", true).then(setStaples, () => undefined);
 
   const addStaple = async (name: string) => {
     setAddingStaple(false);
