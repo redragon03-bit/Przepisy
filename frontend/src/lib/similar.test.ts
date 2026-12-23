@@ -1,7 +1,7 @@
 // Testy rozpoznawania tego samego produktu: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byProduct, covers, findSame, inStock, sameProduct } from "./similar.ts";
+import { byProduct, covers, findSame, inStock, sameProduct, usedFromPantry } from "./similar.ts";
 
 test("ten sam produkt mimo szyku, odmiany i ilości", () => {
   assert.ok(sameProduct("Kurczak piersi", "Pierś z kurczaka"));
@@ -81,4 +81,16 @@ test("w dziale alfabetycznie po nazwie produktu, bez ilości i z polskimi litera
 test("sortowanie po polsku i bez miar kuchennych", () => {
   const lista = ["Żurawina", "Śliwki", "Sól", "Ziemniaki", "2 łyżki oleju", "1 puszka pomidorów", "masło"];
   assert.deepEqual([...lista].sort(byProduct), ["masło", "2 łyżki oleju", "1 puszka pomidorów", "Sól", "Śliwki", "Ziemniaki", "Żurawina"]);
+});
+
+test("zużyte z W domu po ugotowaniu", () => {
+  const pantry = ["karkówka", "sól", "masło", "mleko", "jajka"];
+  assert.deepEqual(usedFromPantry(pantry, ["karkówki wieprzowej", "sól i pieprz", "masło lub margaryna", "cebula"]), [
+    "karkówka",
+    "sól",
+    "masło",
+  ]);
+  assert.deepEqual(usedFromPantry(pantry, ["jajek", "mleko 3,2%"]), ["mleko", "jajka"]);
+  assert.deepEqual(usedFromPantry([], ["mąka"]), []);
+  assert.deepEqual(usedFromPantry(["oliwa"], ["oliwki"]), []);
 });

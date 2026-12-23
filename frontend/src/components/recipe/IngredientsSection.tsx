@@ -8,10 +8,12 @@ import { usePromotions } from "../../lib/usePromotions";
 import { formatAmount, scaleText, servingsWord } from "../../lib/scale";
 import { groupBySection } from "../../lib/sections";
 import { useLongPress } from "../../lib/useLongPress";
+import PanSheet from "./PanSheet";
 import SubstituteSheet from "./SubstituteSheet";
 
 // Składniki z odhaczaniem i przeliczaniem porcji ("4 porcje" -> 6 porcji, albo mnożnik 2×).
-// Przytrzymanie składnika pyta AI, czym go zastąpić.
+// Przytrzymanie składnika pyta AI, czym go zastąpić. Stuknięcie w porcje (albo ⌀) otwiera
+// przelicznik formy ("tortownica 24 cm zamiast 28").
 export default function IngredientsSection({
   recipe,
   baseServings,
@@ -21,6 +23,8 @@ export default function IngredientsSection({
   setFactor,
   scale,
   aiEnabled,
+  pan,
+  setPan,
 }: {
   recipe: Recipe;
   aiEnabled: boolean;
@@ -30,7 +34,10 @@ export default function IngredientsSection({
   factor: number;
   setFactor: (f: number) => void;
   scale: number;
+  pan: { scale: number; label: string } | null;
+  setPan: (pan: { scale: number; label: string } | null) => void;
 }) {
+  const [panSheet, setPanSheet] = useState(false);
   // Odhaczone składniki zostają po powrocie do aplikacji (patrz lib/progress.ts)
   const [checked, toggle] = useCheckedSet(`checked-ingredients-${recipe.id}`);
   const [showOriginal, setShowOriginal] = useState(false);
@@ -48,12 +55,20 @@ export default function IngredientsSection({
     <>
       <div className="row servings">
         <h2>Składniki</h2>
-        {baseServings && servings ? (
+        {pan ? (
+          <span className="stepper">
+            <button type="button" className="servings-label" onClick={() => setPanSheet(true)}>
+              ⌀ {pan.label} cm (× {formatAmount(pan.scale)})
+            </button>
+          </span>
+        ) : baseServings && servings ? (
           <span className="stepper">
             <button type="button" onClick={() => setServings(Math.max(1, servings - 1))} aria-label="Mniej porcji">
               −
             </button>
-            {servings} {servingsWord(servings)}
+            <button type="button" className="servings-label" onClick={() => setPanSheet(true)}>
+              {servings} {servingsWord(servings)}
+            </button>
             <button type="button" onClick={() => setServings(servings + 1)} aria-label="Więcej porcji">
               +
             </button>
@@ -65,6 +80,9 @@ export default function IngredientsSection({
                 {formatAmount(f)}×
               </button>
             ))}
+            <button type="button" aria-label="Przelicz na formę" onClick={() => setPanSheet(true)}>
+              ⌀
+            </button>
           </span>
         )}
       </div>
@@ -88,6 +106,21 @@ export default function IngredientsSection({
         </div>
       ))}
       {aiEnabled && recipe.ingredients.length > 0 && <p className="muted small hint">Brakuje czegoś? Przytrzymaj składnik.</p>}
+      {panSheet && (
+        <PanSheet
+          recipe={recipe}
+          active={!!pan}
+          onClose={() => setPanSheet(false)}
+          onApply={(scale, label) => {
+            setPan({ scale, label });
+            setPanSheet(false);
+          }}
+          onReset={() => {
+            setPan(null);
+            setPanSheet(false);
+          }}
+        />
+      )}
       {substitute && <SubstituteSheet recipeId={recipe.id} ingredient={substitute} onClose={() => setSubstitute(null)} />}
       {hasOriginal && (
         <button type="button" className="link small" onClick={() => setShowOriginal(!showOriginal)}>

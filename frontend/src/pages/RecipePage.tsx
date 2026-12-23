@@ -36,6 +36,8 @@ export default function RecipePage({ aiEnabled }: { aiEnabled: boolean }) {
   const [keepAwake, setKeepAwake] = useState(false);
   const [servings, setServings] = useState<number | null>(() => parseServings(cachedRecipe(id)?.servings ?? ""));
   const [factor, setFactor] = useState(1);
+  // Przelicznik formy: zastępuje porcje, dopóki nie wrócisz do porcji z przepisu
+  const [pan, setPan] = useState<{ scale: number; label: string } | null>(null);
   const [candidates, setCandidates] = useState<string[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [panel, setPanel] = useState<"cooked" | "log" | null>(null);
@@ -51,6 +53,7 @@ export default function RecipePage({ aiEnabled }: { aiEnabled: boolean }) {
     setRecipeState(cached ?? null);
     setServings(parseServings(cached?.servings ?? ""));
     setFactor(1);
+    setPan(null);
     setCandidates(null);
     setPanel(null);
     api
@@ -79,7 +82,7 @@ export default function RecipePage({ aiEnabled }: { aiEnabled: boolean }) {
   if (!recipe) return <Loading />;
 
   const baseServings = parseServings(recipe.servings);
-  const scale = baseServings && servings ? servings / baseServings : factor;
+  const scale = pan ? pan.scale : baseServings && servings ? servings / baseServings : factor;
 
   const searchImages = async () => {
     setSearching(true);
@@ -236,6 +239,8 @@ export default function RecipePage({ aiEnabled }: { aiEnabled: boolean }) {
           setFactor={setFactor}
           scale={scale}
           aiEnabled={aiEnabled}
+          pan={pan}
+          setPan={setPan}
         />
         <StepsSection recipe={recipe} scale={scale} />
         <NotesSection recipe={recipe} onChange={setRecipe} />

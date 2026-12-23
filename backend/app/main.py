@@ -35,7 +35,7 @@ from .routers import (
     timers,
 )
 from .services import backup as backup_service
-from .services import images, plan_sensor, timer_notify, usage, ytdlp_update
+from .services import images, plan_sensor, prep_reminder, timer_notify, usage, ytdlp_update
 from .services import promotions as promotions_service
 from .services.importer import remove_stale_uploads
 
@@ -49,6 +49,7 @@ async def lifespan(_app: FastAPI):
     timer_notify.restore()
     backup_service.start_scheduler()
     plan_sensor.start_scheduler()
+    prep_reminder.start_scheduler()
     ytdlp_update.start_scheduler()
     promotions_service.start_scheduler()
     yield

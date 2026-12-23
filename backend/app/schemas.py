@@ -515,6 +515,16 @@ class TimerIn(BaseModel):
     seconds: int = Field(ge=1, le=24 * 3600)
 
 
+class PrepReminderIn(BaseModel):
+    enabled: bool
+
+
+class PrepReminderOut(BaseModel):
+    enabled: bool
+    # False, gdy powiadomienia z Home Assistant są wyłączone (brak opcji ha_notify)
+    available: bool
+
+
 class AppearanceIn(BaseModel):
     """Skala wyglądu z telefonu (Ustawienia → Wygląd): grupa -> procent, np. {"title": 95}."""
 

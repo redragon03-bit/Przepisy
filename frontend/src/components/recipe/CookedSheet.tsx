@@ -1,20 +1,49 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, Recipe } from "../../api";
 import { clearProgress } from "../../lib/progress";
+import { usedFromPantry } from "../../lib/similar";
+import { forgetPantry } from "../../lib/usePantry";
 import { useToast } from "../../lib/toast";
 import AutoTextarea from "../AutoTextarea";
 import Sheet from "../Sheet";
 import Stars from "../Stars";
 
 // "Ugotowane": wpis w dzienniku gotowania. Ocena, notatka ("za słone") i zdjęcie
-// są opcjonalne - samo "Zapisz" działa jak dawny przycisk.
+// są opcjonalne - samo "Zapisz" działa jak dawny przycisk. Produkty z "W domu" użyte w przepisie
+// są zaznaczone do usunięcia (zwinięta lista); zapis usuwa je po kilku sekundach, z "Cofnij".
 export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Recipe; onSaved: (r: Recipe) => void; onClose: () => void }) {
   const [rating, setRating] = useState(0);
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
-  const { toast, run } = useToast();
+  const { toast, undoable, run } = useToast();
+  const [used, setUsed] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getPantry()
+      .then((pantry) => {
+        if (!alive) return;
+        const names = usedFromPantry(pantry, recipe.ingredients.map((i) => i.name || i.text));
+        setUsed(names);
+        setChosen(new Set(names));
+      })
+      .catch(() => undefined); // bez połączenia - bez listy
+    return () => {
+      alive = false;
+    };
+  }, [recipe]);
+
+  const toggle = (name: string) =>
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
 
   const save = async () => {
     setSaving(true);
@@ -23,7 +52,14 @@ export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Reci
     if (saved) {
       clearProgress(recipe.id);
       onSaved(saved);
-      toast("Zapisane! Smacznego 🙂");
+      const remove = used.filter((name) => chosen.has(name));
+      if (remove.length) {
+        undoable(`Zapisane! Z „W domu” znika: ${remove.join(", ")}`, () =>
+          api.removeFromPantry(remove).then(forgetPantry, () => toast("Nie udało się usunąć z „W domu”")),
+        );
+      } else {
+        toast("Zapisane! Smacznego 🙂");
+      }
     }
   };
 
@@ -37,6 +73,19 @@ export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Reci
         <button type="button" className="sheet-row" onClick={() => photoInput.current?.click()}>
           {photo ? "✅ Zdjęcie dodane (zmień)" : "📷 Dodaj zdjęcie"}
         </button>
+        {used.length > 0 && (
+          <details className="cooked-used">
+            <summary>
+              Zużyte z „W domu” ({chosen.size}/{used.length})
+            </summary>
+            {used.map((name) => (
+              <label key={name} className="cooked-used-item">
+                <input type="checkbox" checked={chosen.has(name)} onChange={() => toggle(name)} />
+                {name}
+              </label>
+            ))}
+          </details>
+        )}
         <button type="button" className="primary wide" disabled={saving} onClick={save}>
           {saving ? "Zapisuję…" : "✅ Zapisz"}
         </button>

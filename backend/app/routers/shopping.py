@@ -16,7 +16,7 @@ from ..schemas import (
     ShoppingItemPatch,
     ShoppingResult,
 )
-from ..services import aisle_guess, promotions, shopping, usage
+from ..services import aisle_guess, plan_sensor, promotions, shopping, usage
 from ..services.aisles import aisle, aisle_order
 from ..services.ingredients import guess_ingredient_name
 from ..services.kitchen import OWNER
@@ -64,6 +64,7 @@ def _tidy_and_commit(db: Session, user: CurrentUser, added_after: int | None = N
     _removed, ha_changes = shopping.tidy(db, user, added_after, **kwargs)
     db.commit()
     shopping.update_in_home_assistant(ha_changes)
+    plan_sensor.publish_in_background()
 
 
 def _kept(db: Session, user: CurrentUser, item_id: int, text: str) -> ShoppingItem | None:
@@ -219,6 +220,7 @@ def delete_item(item_id: int, db: Session = Depends(get_db), user: CurrentUser =
         shopping.update_in_home_assistant([(item.ha_text, "remove")])
     db.delete(item)
     db.commit()
+    plan_sensor.publish_in_background()
 
 
 @router.post("/clear", status_code=204)
@@ -236,6 +238,7 @@ def clear(only_checked: bool = True, db: Session = Depends(get_db), user: Curren
     shopping.update_in_home_assistant([(i.ha_text, "remove") for i in query if i.ha_text])
     query.delete()
     db.commit()
+    plan_sensor.publish_in_background()
 
 
 @router.post("/send-to-ha", response_model=ShoppingResult, dependencies=[Depends(require_owner)])

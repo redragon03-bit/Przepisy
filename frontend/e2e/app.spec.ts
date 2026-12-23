@@ -1969,3 +1969,88 @@ test("czat: z otwartą klawiaturą koniec rozmowy i błąd widać nad polem wpis
   await expect(page.locator(".chat .error")).toContainText("AI jest zajęte");
   await expect.poll(() => above(".chat .error")).toBeGreaterThanOrEqual(0);
 });
+
+test("ugotowane: zużyte produkty z „W domu” znikają po zapisaniu (z możliwością odznaczenia)", async ({ page }) => {
+  const ingredients = [{ text: "1 kg karkówki", name: "karkówka" }, { text: "2 cebule", name: "cebula" }, { text: "sól i pieprz", name: "sól i pieprz" }];
+  let found = (await (await server.get("/api/recipes", { params: { q: "Karkówka z cebulą" } })).json()) as { id: number }[];
+  if (!found.length) {
+    await server.post("/api/recipes", { data: { title: "Karkówka z cebulą", ingredients, steps: [{ text: "Piecz." }] } });
+    found = (await (await server.get("/api/recipes", { params: { q: "Karkówka z cebulą" } })).json()) as { id: number }[];
+  }
+  await server.put("/api/pantry", { data: { names: ["karkówka", "cebula", "mleko"] } });
+  await login(page);
+  await page.goto(`/przepis/${found[0].id}`);
+  await page.getByRole("button", { name: "✅ Ugotowane" }).click();
+  const sheet = page.getByRole("dialog", { name: "Jak wyszło?" });
+  await sheet.getByText("Zużyte z „W domu” (2/2)").click();
+  await page.screenshot({ path: "test-results/ugotowane-zuzyte.png" });
+  // Cebula jednak została - odznaczamy
+  await sheet.getByLabel("cebula").uncheck();
+  await expect(sheet.getByText("Zużyte z „W domu” (1/2)")).toBeVisible();
+  await sheet.getByRole("button", { name: "✅ Zapisz" }).click();
+  await expect(page.getByRole("status")).toContainText("Z „W domu” znika: karkówka");
+  await expect
+    .poll(async () => (await (await server.get("/api/pantry")).json()) as string[], { timeout: 15_000 })
+    .toEqual(expect.arrayContaining(["cebula", "mleko"]));
+  await expect.poll(async () => ((await (await server.get("/api/pantry")).json()) as string[]).includes("karkówka"), { timeout: 15_000 }).toBe(false);
+});
+
+test("zakupy: kilka pozycji naraz po przecinkach albo wklejonych w liniach", async ({ page }) => {
+  await server.post("/api/shopping/clear", { params: { only_checked: "false" } });
+  await server.post("/api/shopping", { data: { text: "chleb" } });
+  await login(page);
+  await page.getByRole("link", { name: "Zakupy" }).click();
+  const input = page.getByPlaceholder("Dopisz, np. papier do pieczenia");
+  await input.fill("mleko 3,2%, chleb, masło");
+  await expect(page.getByText("Dodam 3 pozycje: mleko 3,2%, chleb, masło")).toBeVisible();
+  await page.screenshot({ path: "test-results/zakupy-kilka-pozycji.png" });
+  await page.getByRole("button", { name: "Dodaj", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Dodano 2 pozycje. Już były: chleb.");
+  await expect(page.locator(".checklist .item-text")).toHaveCount(3);
+  await expect
+    .poll(async () => ((await (await server.get("/api/shopping")).json()) as { text: string }[]).map((i) => i.text).sort())
+    .toEqual(["chleb", "masło", "mleko 3,2%"]);
+  // Wklejona lista w liniach zamienia się na przecinki
+  await input.focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "jajka\npomidory\n");
+    document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(input).toHaveValue("jajka, pomidory");
+});
+
+test("przepisy: filtr „do 30 min” pokazuje tylko szybkie przepisy", async ({ page }) => {
+  await addRecipe("Jajecznica szybka", ["3 jajka"], ["Smaż 5 min."], { total_minutes: 10 });
+  await addRecipe("Bigos długi", ["1 kg kapusty"], ["Duś 3 h."], { total_minutes: 180 });
+  await login(page);
+  await page.getByRole("button", { name: /^Filtry/ }).click();
+  await page.getByRole("button", { name: "⏱️ do 30 min" }).click();
+  await expect(page.locator(".grid .card", { hasText: "Jajecznica szybka" })).toBeVisible();
+  await expect(page.locator(".grid .card", { hasText: "Bigos długi" })).toHaveCount(0);
+  // Przepis bez podanego czasu też odpada
+  await expect(page.locator(".grid .card", { hasText: "Sałatka grecka" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filtry 1" })).toBeVisible();
+  await page.screenshot({ path: "test-results/filtr-30-min.png" });
+  await page.getByRole("button", { name: "⏱️ do 30 min" }).click();
+  await expect(page.locator(".grid .card", { hasText: "Bigos długi" })).toBeVisible();
+});
+
+test("przepis: przelicznik formy (tortownica 24 cm zamiast 26)", async ({ page }) => {
+  const { id } = await addRecipe("Sernik w tortownicy", ["1 kg twarogu", "4 jajka"], ["Piecz w tortownicy o średnicy 26 cm przez 60 min."]);
+  await login(page);
+  await page.goto(`/przepis/${id}`);
+  await page.getByRole("button", { name: "4 porcje" }).click();
+  const sheet = page.getByRole("dialog", { name: "Przelicz na formę" });
+  await expect(sheet.getByPlaceholder("np. 28")).toHaveValue("26");
+  await sheet.getByPlaceholder("np. 24").fill("24");
+  await expect(sheet.getByText("Składniki × 0,85")).toBeVisible();
+  await page.screenshot({ path: "test-results/przelicznik-formy.png" });
+  await sheet.getByRole("button", { name: "Przelicz składniki" }).click();
+  await expect(page.getByText("0,85 kg twarogu")).toBeVisible();
+  await expect(page.getByRole("button", { name: "⌀ 24 cm (× 0,85)" })).toBeVisible();
+  // Powrót do porcji z przepisu
+  await page.getByRole("button", { name: "⌀ 24 cm (× 0,85)" }).click();
+  await page.getByRole("button", { name: "Wróć do porcji z przepisu" }).click();
+  await expect(page.getByText("1 kg twarogu")).toBeVisible();
+});

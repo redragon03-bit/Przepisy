@@ -37,16 +37,20 @@ def enabled() -> bool:
 
 
 def notify(label: str) -> None:
+    send("⏱ Minutnik", f"Czas minął: {label}")
+
+
+def send(title: str, message: str, time_sensitive: bool = True) -> None:
+    """Powiadomienie przez usługi notify z opcji ha_notify (też przypomnienie dzień wcześniej)."""
     connection = get_settings().home_assistant
     if connection is None:
         return
     url, token = connection
-    body = {
-        "title": "⏱ Minutnik",
-        "message": f"Czas minął: {label}",
-        # iPhone: dźwięk i pokazanie mimo trybu skupienia
-        "data": {"push": {"sound": "default", "interruption-level": "time-sensitive"}},
-    }
+    push = {"sound": "default"}
+    if time_sensitive:
+        # iPhone: pokazanie mimo trybu skupienia
+        push["interruption-level"] = "time-sensitive"
+    body = {"title": title, "message": message, "data": {"push": push}}
     with httpx.Client(timeout=10, headers={"Authorization": f"Bearer {token}"}) as client:
         for service in services():
             try:

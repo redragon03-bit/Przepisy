@@ -99,3 +99,25 @@ export function scaleStep(text: string, factor: number): string {
     scaleQuantity(quantity, factor, space + unit) + space + unit,
   );
 }
+
+// Przelicznik formy: tortownica 24 cm zamiast 28 cm to (24/28)² ≈ 0,73 składników.
+// Prostokątna forma: pole a×b. Zwraca null, gdy któregoś wymiaru brak.
+export function panScale(from: number[], to: number[]): number | null {
+  const area = (dims: number[]) => {
+    const [a, b] = dims.filter((d) => d > 0);
+    if (!a) return null;
+    return b ? a * b : Math.PI * (a / 2) ** 2;
+  };
+  const before = area(from);
+  const after = area(to);
+  return before && after ? after / before : null;
+}
+
+// Średnica albo wymiary formy z treści przepisu: "tortownica o średnicy 26 cm", "blacha 20x30 cm"
+export function findPanSize(texts: string[]): number[] {
+  for (const text of texts) {
+    const match = text.match(/(?:tortownic|form|blach|brytfan|naczyni)\p{L}*[^.\d]{0,30}?(\d{1,2})(?:\s*[x×]\s*(\d{1,2}))?\s*cm/iu);
+    if (match) return [Number(match[1]), ...(match[2] ? [Number(match[2])] : [])];
+  }
+  return [];
+}
