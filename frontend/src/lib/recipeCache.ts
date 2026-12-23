@@ -1,5 +1,7 @@
 import { api, isoDay, Recipe, RecipeSummary } from "../api";
+import { addDays, mondayOf } from "./days";
 import { offlineStore } from "./offlineStore";
+import { loadWeeks } from "./planCache";
 
 // Przepisy zapisane w pamięci telefonu: ekran przepisu pokazuje je od razu (świeże dane
 // z serwera podmienia w tle), a bez internetu albo przy wyłączonym serwerze dalej da się
@@ -48,13 +50,13 @@ export function forgetRecipe(id: number) {
   save();
 }
 
-// Plan na najbliższe 7 dni pobieramy do pamięci telefonu (w tle, po otwarciu aplikacji)
+// Plan na ten i następny tydzień oraz przepisy z najbliższych 7 dni pobieramy do pamięci telefonu
+// (w tle, po otwarciu aplikacji)
 export async function prefetchPlanned() {
   const today = new Date();
-  const end = new Date(today);
-  end.setDate(end.getDate() + 7);
-  const entries = await api.listPlan(isoDay(today), isoDay(end));
-  for (const id of new Set(entries.map((e) => e.recipe.id))) {
+  const entries = await loadWeeks(mondayOf(today), 2);
+  const soon = entries.filter((e) => e.day >= isoDay(today) && e.day <= isoDay(addDays(today, 7)));
+  for (const id of new Set(soon.map((e) => e.recipe.id))) {
     cacheRecipe(await api.getRecipe(id));
   }
 }

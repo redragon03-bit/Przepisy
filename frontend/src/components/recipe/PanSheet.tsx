@@ -28,7 +28,7 @@ export default function PanSheet({
   const label = parse(to).map((n) => formatAmount(n)).join(" × ");
 
   return (
-    <Sheet title="Przelicz na formę" onClose={onClose}>
+    <Sheet title="Przelicz na formę" onClose={onClose} list>
       <div className="pan-form">
         <p className="muted small">W cm: średnica okrągłej formy, a przy prostokątnej oba boki.</p>
         <DimsField title="Forma w przepisie" value={from} onChange={setFrom} example="28" />

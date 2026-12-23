@@ -4,7 +4,11 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 
+from fastapi.testclient import TestClient
+
 from app.database import SessionLocal
+from app.main import app
+from app.models import PromoLeaflet, Promotion
 from app.services import plan_sensor, prep_reminder, timer_notify
 
 # Prawdziwa funkcja (conftest podmienia ją w testach na nic nierobiącą)
@@ -91,6 +95,31 @@ def test_shopping_sensor_is_sent_with_the_plan(client, monkeypatch):
     plan_sensor.publish()
     assert "http://ha.local:8123/api/states/sensor.przepisy_zakupy" in urls
     assert "http://ha.local:8123/api/states/sensor.przepisy_dzis" in urls
+
+
+def test_only_the_owner_list_refreshes_the_sensor(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(plan_sensor, "publish_in_background", lambda: sent.append(1))
+    assert client.post("/api/auth/accounts", json={"name": "Domownik", "password": "domownik1"}).status_code == 201
+    member = TestClient(app)
+    assert member.post("/api/auth/login", json={"name": "Domownik", "password": "domownik1"}).status_code == 204
+    item = member.post("/api/shopping", json={"text": "kefir"}).json()
+    member.delete(f"/api/shopping/{item['id']}")
+    member.post("/api/shopping/clear", params={"only_checked": "false"})
+    assert sent == []  # czujnik w HA pokazuje listę właściciela
+    item = client.post("/api/shopping", json={"text": "mleko"}).json()
+    client.delete(f"/api/shopping/{item['id']}")
+    client.post("/api/shopping/clear", params={"only_checked": "false"})
+    assert len(sent) == 3
+    with SessionLocal() as db:
+        leaflet = PromoLeaflet(store="Biedronka", title="Gazetka", url="https://example.com/gazetka",
+                               valid_from=date.today(), valid_to=date.today())
+        promo = Promotion(leaflet=leaflet, name="Masło ekstra", ingredient="masło", price="4,99 zł")
+        db.add(promo)
+        db.commit()
+        promo_id = promo.id
+    assert client.post(f"/api/promotions/{promo_id}/shopping").status_code == 201
+    assert len(sent) == 4
 
 
 def test_steps_that_do_not_need_the_evening_before():

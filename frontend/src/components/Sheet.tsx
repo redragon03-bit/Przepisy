@@ -4,6 +4,14 @@ import { createPortal } from "react-dom";
 // Ile trzeba przeciągnąć w dół (px), żeby panel się zamknął
 const CLOSE_AT = 80;
 
+// Przewijana lista w środku panelu (np. produkty z paragonu), na której zaczął się gest
+function innerList(target: Element, sheet: HTMLElement): Element | null {
+  for (let el: Element | null = target; el && el !== sheet; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+  }
+  return null;
+}
+
 // Panel wysuwany od dołu ekranu (jak "Więcej" na pasku zakładek). Stuknięcie obok albo
 // przeciągnięcie panelu w dół zamyka. Zamiast wielu przycisków na ekranie rzadziej
 // używane akcje chowamy w takim panelu.
@@ -27,11 +35,17 @@ export default function Sheet({ title, onClose, children, list, className, tapDe
     if (!sheet || !backdrop) return;
     let startY = 0;
     let startScroll = 0;
+    let inside = false;
+    let inner: Element | null = null;
     let dy = 0;
     let dragging = false;
+    // Ile przewinięto panel albo listę w środku; 0 = widać sam początek
+    const scrolled = () => Math.max(sheet.scrollTop, inner?.scrollTop ?? 0);
     const start = (e: TouchEvent) => {
+      inside = sheet.contains(e.target as Node);
+      inner = inside ? innerList(e.target as Element, sheet) : null;
       startY = e.touches[0].clientY;
-      startScroll = sheet.scrollTop;
+      startScroll = scrolled();
       dy = 0;
       dragging = false;
     };
@@ -40,10 +54,10 @@ export default function Sheet({ title, onClose, children, list, className, tapDe
       const delta = e.touches[0].clientY - startY;
       if (!dragging) {
         // Panel z długą listą najpierw przewija się do góry, dopiero potem daje się ściągnąć
-        if (delta > 8 && startScroll <= 0 && sheet.scrollTop <= 0) {
+        if (delta > 8 && startScroll <= 0 && scrolled() <= 0) {
           dragging = true;
           sheet.style.transition = "none";
-        } else if (!sheet.contains(e.target as Node) || sheet.scrollHeight <= sheet.clientHeight) {
+        } else if (!inside || (!inner && sheet.scrollHeight <= sheet.clientHeight)) {
           // Tło i panel bez przewijania: nic pod spodem się nie rusza
           e.preventDefault();
           return;

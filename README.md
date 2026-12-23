@@ -71,6 +71,8 @@ kategorii można je nadać przyciskiem „Przypisz kategorie automatycznie” na
 | Lista zakupów (działy sklepu, działa offline, dwustronna synchronizacja z listą `todo` w HA). Odhaczone jedzenie trafia do spiżarni, odznaczone albo dopisane (też w HA, z promocji) – znika z niej (`shopping.bought` / `not_bought`, `pantry_name` pomija chemię) | `routers/shopping.py`, `services/shopping.py` | `pages/ShoppingPage.tsx` |
 | Plan posiłków na tydzień; „Zaplanuj z AI” (w tle, wynik w pamięci serwera do zapisania) | `routers/plan.py`, `ai.suggest_plan` | `pages/PlanPage.tsx`, `components/PlanSuggestSheet.tsx` |
 | Plan na dziś w HA: czujnik `sensor.przepisy_dzis` (stan = tytuły, atrybuty: składniki, plan na jutro), odświeżany co 15 min i po zmianie planu | `services/plan_sensor.py` | – |
+| Lista zakupów właściciela w HA: czujnik `sensor.przepisy_zakupy` (stan = ile do kupienia, atrybuty: `items`, `aisles`), odświeżany razem z planem i po zmianie listy | `services/plan_sensor.py` | – |
+| Przypomnienie o 20:00 przez `ha_notify`, gdy przepis z planu na jutro trzeba zacząć wieczorem (wyłącznik w Ustawieniach) | `services/prep_reminder.py` | `components/InfoSection.tsx` |
 | Import z wklejonego tekstu (to samo pole co link) | `POST /api/imports/text`, `ai.recipes_from_text` | `pages/ImportPage.tsx` |
 | Import z filmu (TikTok, YouTube, Instagram): opis i napisy przez yt-dlp | `services/video.py` | – |
 | Dziennik gotowania („Ugotowane” z oceną, notatką, zdjęciem; ocena przepisu = średnia z 5 ostatnich) | `models.CookLogEntry`, `POST/DELETE .../cooked` | `components/recipe/CookedSheet.tsx`, `CookLogSheet.tsx` |

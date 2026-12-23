@@ -38,6 +38,7 @@ test("każdy motyw ma czytelne kolory w obu trybach", () => {
       assert.ok(contrast(p["on-accent"], p["accent-strong"]) >= 4.5, `${name}: tekst na przycisku`);
       assert.ok(contrast(p["on-accent"], p["accent-2"]) >= 4.5, `${name}: tekst na końcu gradientu`);
       assert.ok(contrast(p["on-accent-soft"], p["accent-soft"]) >= 4.5, `${name}: tekst na jasnym akcencie`);
+      assert.ok(contrast(p.surface, p.text) >= 4.5, `${name}: komunikat na dole ekranu razem z „Cofnij”`);
       assert.equal(themeVars(t.id, scheme)["--timer-bg"], p.text);
     }
   }

@@ -49,6 +49,13 @@ Dodatek sam tworzy czujnik **sensor.przepisy_dzis** - stan to dzisiejsze dania z
 Czujnik odświeża się co 15 minut i od razu po zmianie planu. Przykład automatyzacji:
 o 16:00 powiadomienie „Dziś na obiad: {{ states('sensor.przepisy_dzis') }}”.
 
+Drugi czujnik, **sensor.przepisy_zakupy**, to liczba pozycji do kupienia na liście właściciela
+aplikacji. Atrybuty: `items` (co kupić) i `aisles` (to samo według działów sklepu).
+Odświeża się tak samo, od razu po zmianie listy.
+
+Gdy przepis z planu na jutro trzeba zacząć wieczorem (namoczyć, zamarynować, rozmrozić), o 20:00
+przychodzi powiadomienie na telefon z opcji **ha_notify**. Wyłącznik: w aplikacji Ustawienia → Informacje.
+
 ## Jak otworzyć
 
 W przeglądarce telefonu: `http://<adres-HA>:8000`. Z HTTPS (usługa Tailscale, opis w README → „HTTPS”) adres to `https://przepisy.<sieć>.ts.net` – wtedy aplikacja otwiera się bez internetu, a ekran nie gaśnie w trybie gotowania. Dane (baza i zdjęcia) są w folderze dodatku i trafiają do kopii zapasowych HA. Aplikacja dodatkowo raz w tygodniu robi własną kopię (3 ostatnie, do pobrania w Ustawieniach).

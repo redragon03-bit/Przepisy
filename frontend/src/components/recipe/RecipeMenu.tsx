@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, formatMinutes, Recipe } from "../../api";
 import { hideRecipe, unhideRecipe } from "../../lib/hidden";
+import { forgetChatRecipe } from "../../lib/chatStore";
+import { afterChanges } from "../../lib/offlineShopping";
 import { forgetRecipe } from "../../lib/recipeCache";
 import { scaleStep, scaleText } from "../../lib/scale";
 import { recipeAsText, shareText } from "../../lib/share";
@@ -35,7 +37,7 @@ export default function RecipeMenu({ recipe, scale, servings, keepAwake, onKeepA
 
   const toShopping = async () => {
     close();
-    const result = await run(() => api.addRecipeToShopping(recipe.id, scale));
+    const result = await run(() => afterChanges(() => api.addRecipeToShopping(recipe.id, scale)));
     if (result) toast(shoppingMessage(result));
   };
 
@@ -84,6 +86,7 @@ export default function RecipeMenu({ recipe, scale, servings, keepAwake, onKeepA
       async () => {
         await api.deleteRecipe(recipe.id);
         forgetRecipe(recipe.id);
+        forgetChatRecipe(recipe.id);
         unhideRecipe(recipe.id);
       },
       () => {

@@ -36,7 +36,9 @@ export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Reci
     return () => {
       alive = false;
     };
-  }, [recipe]);
+    // Świeży przepis z serwera przychodzi w tle - nie może zaznaczyć od nowa tego, co już odznaczone
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipe.id]);
 
   const toggle = (name: string) =>
     setChosen((current) => {

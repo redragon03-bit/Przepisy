@@ -17,7 +17,7 @@ export function readCached<T>(key: string): T | null {
   }
 }
 
-function writeCached(key: string, value: unknown) {
+export function writeCached(key: string, value: unknown) {
   try {
     offlineStore.setItem(PREFIX + key, JSON.stringify(value));
   } catch {

@@ -22,7 +22,7 @@ from ..schemas import (
     PromotionOut,
     ShoppingItemOut,
 )
-from ..services import ai, promotions, shopping, usage
+from ..services import ai, plan_sensor, promotions, shopping, usage
 from ..services.aisles import OTHER, aisle, aisle_order
 from ..services.categories import category_names
 from ..services.job_results import JobResults
@@ -224,6 +224,8 @@ def add_to_shopping(promo_id: int, db: Session = Depends(get_db), user: CurrentU
     _removed, ha_changes = shopping.tidy(db, user, added_after=last)
     db.commit()
     shopping.update_in_home_assistant(ha_changes)
+    if user.is_owner:
+        plan_sensor.publish_in_background()  # czujnik zakupów w HA
     # Ta sama promocja dopisana drugi raz łączy się z pierwszą - oddajemy tę, która została
     kept = db.get(ShoppingItem, item_id) or next(
         (i for i in db.query(ShoppingItem).filter(owned(ShoppingItem.user_id, user), ShoppingItem.checked.is_(False),

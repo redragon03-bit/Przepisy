@@ -8,8 +8,10 @@ import CleanupSection from "../components/CleanupSection";
 import InfoSection, { aiProviders } from "../components/InfoSection";
 import ShoppingSettings from "../components/ShoppingSettings";
 import { useGoBack } from "../lib/navigation";
+import { afterChanges } from "../lib/offlineShopping";
 import { usePromoBadges } from "../lib/promoBadges";
 import { loadTheme, themeById } from "../lib/theme";
+import { useToast } from "../lib/toast";
 import { DEFAULT_SCALES, loadScales, scalesSummary } from "../lib/uiScale";
 
 type Props = { auth: AuthStatus; onLogout: () => void };
@@ -58,6 +60,7 @@ function SettingsSubpage({ title, children }: { title: string; children: ReactNo
 
 function SettingsHome({ auth, onLogout }: Props) {
   const owner = auth.is_owner;
+  const { run } = useToast();
   const [showPromos] = usePromoBadges();
   const [receipts, setReceipts] = useState<ReceiptSettings | null>(null);
   const [backups, setBackups] = useState<BackupFile[] | null>(null);
@@ -98,8 +101,9 @@ function SettingsHome({ auth, onLogout }: Props) {
   };
 
   const logout = async () => {
-    await api.logout();
-    onLogout();
+    // Zmiana czekająca na "Cofnij" wykonałaby się dopiero przy przeładowaniu, na koncie następnej osoby
+    const done = await run(() => afterChanges(api.logout).then(() => true));
+    if (done) onLogout();
   };
 
   const visible = (slug: string) => {

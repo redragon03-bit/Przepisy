@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, Promotion, PromoStatus } from "../api";
 import Sheet from "../components/Sheet";
+import { afterChanges } from "../lib/offlineShopping";
 import { shortPrice, validLabel } from "../lib/promo";
 import { useHiddenPromoStores } from "../lib/promoBadges";
 import { useRemembered } from "../lib/remember";
@@ -186,7 +187,7 @@ export default function PromotionsPage({ aiEnabled }: { aiEnabled: boolean }) {
 
   const addToShopping = async (promo: Promotion) => {
     setChosen(null);
-    if (await run(() => api.promoToShopping(promo.id))) toast(`Dodano do zakupów: ${promo.name}`);
+    if (await run(() => afterChanges(() => api.promoToShopping(promo.id)))) toast(`Dodano do zakupów: ${promo.name}`);
   };
 
   if (promos === null)

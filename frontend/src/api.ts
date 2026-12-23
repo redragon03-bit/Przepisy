@@ -3,7 +3,7 @@
 // (python -m app.export_types) - tutaj nadajemy im krótsze nazwy używane w aplikacji.
 import type * as Api from "./api-types";
 import { isProxyError, reportServerProblem } from "./lib/serverStatus";
-import { forgetOfflineData } from "./lib/offlineStore";
+import { forgetOfflineData, offlineStore } from "./lib/offlineStore";
 import { claimPersonal, forgetPersonal, personId } from "./lib/personalData";
 import { screenKey } from "./lib/screen";
 
@@ -47,8 +47,10 @@ export type UsageStats = Api.UsageStats;
 export type AccountStats = Api.AccountStats;
 
 export interface ChatMessage extends Api.ChatMessage {
-  // Tylko w odpowiedziach asystenta, na ekranie: polecane przepisy z bazy (serwerowi ich nie odsyłamy)
+  // Tylko w odpowiedziach asystenta, na ekranie (serwerowi ich nie odsyłamy):
+  // polecane przepisy z bazy i numer, pod którym zapisał się przepis wymyślony w tej wiadomości
   recipes?: RecipeSummary[];
+  savedId?: number;
 }
 
 export class ApiError extends Error {
@@ -94,7 +96,7 @@ export async function claimPersonalData(status: AuthStatus): Promise<boolean> {
   if (!status.authenticated) return false;
   let changed = false;
   try {
-    changed = claimPersonal(localStorage, sessionStorage, personId(status));
+    changed = claimPersonal(localStorage, sessionStorage, personId(status), offlineStore);
   } catch {
     return false;
   }

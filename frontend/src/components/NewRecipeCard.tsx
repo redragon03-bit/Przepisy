@@ -4,8 +4,14 @@ import { AiRecipe, api, formatMinutes } from "../api";
 import { nutritionText } from "../lib/nutrition";
 
 // Przepis wymyślony przez AI (czat, pomysły z promocji): podgląd i zapis jednym przyciskiem.
-export default function NewRecipeCard({ recipe }: { recipe: AiRecipe }) {
-  const [savedId, setSavedId] = useState<number | null>(null);
+// `known`: numer już zapisanego przepisu - czat pamięta go przy wiadomości, bo ta karta znika przy zmianie zakładki
+export default function NewRecipeCard({ recipe, known, onSave = (r) => api.saveChatRecipe(r).then(({ id }) => id) }: {
+  recipe: AiRecipe;
+  known?: number;
+  onSave?: (recipe: AiRecipe) => Promise<number>;
+}) {
+  const [justSaved, setJustSaved] = useState<number | null>(null);
+  const savedId = known ?? justSaved;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -13,7 +19,7 @@ export default function NewRecipeCard({ recipe }: { recipe: AiRecipe }) {
     setSaving(true);
     setError("");
     try {
-      setSavedId((await api.saveChatRecipe(recipe)).id);
+      setJustSaved(await onSave(recipe));
     } catch (e) {
       setError((e as Error).message);
     } finally {
