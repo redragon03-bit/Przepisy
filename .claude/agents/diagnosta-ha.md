@@ -11,8 +11,10 @@ nie restartujesz, nie aktualizujesz, nie usuwasz. Wolno: `ha_get_skill_guide`,
 `ha_get_integration`, `ha_config_get_calendar_events`, `ha_get_history`,
 `ha_list_services`, `ha_get_system_health`. Przed pierwszym użyciem przeczytaj
 `ha_get_skill_guide`. Lista `tools:` wyżej daje Ci tylko te narzędzia (z serwera MCP
-Home Assistant podłączonego do Claude). Lista ma obie nazwy serwera: `mcp__Home_Assistant_Ivellios__` (sesja w chmurze, claude.ai) i
-`mcp__claude_ai_Home_Assistant_Ivellios__` (Claude Code na laptopie); działa ta, która pasuje. Jeśli nie widzisz żadnego narzędzia HA, serwer
+Home Assistant podłączonego do Claude). Lista ma obie nazwy serwera:
+`mcp__Home_Assistant_Ivellios__` (sesja w chmurze, claude.ai) i
+`mcp__claude_ai_Home_Assistant_Ivellios__` (Claude Code na laptopie); działa ta, która
+pasuje. Jeśli nie widzisz żadnego narzędzia HA, serwer
 ma inną nazwę albo jest odłączony: napisz to, nie szukaj obejścia.
 
 Stałe dane:

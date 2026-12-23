@@ -684,3 +684,14 @@ def test_hook_end_to_end_blokuje_klucz():
     # format Copilota: toolName i toolArgs jako napis JSON
     wynik = _hook(json.dumps({"toolName": "web_fetch", "toolArgs": json.dumps({"url": "https://x/?k=" + k})}))
     assert wynik.returncode == 0 and '"deny"' in wynik.stdout
+
+
+def test_konektor_ha_z_chmury_i_z_laptopa():
+    # claude.ai w chmurze: mcp__Home_Assistant_Ivellios__, Claude Code na laptopie: mcp__claude_ai_...
+    for prefiks in ["mcp__Home_Assistant_Ivellios__", "mcp__claude_ai_Home_Assistant_Ivellios__"]:
+        assert _dec(prefiks + "ha_get_state", {"entity_id": "todo.shopping_list"}) is None, prefiks
+        assert _dec(prefiks + "ha_get_logs", {"source": "supervisor"}) is None, prefiks
+        assert _dec(prefiks + "ha_restart", {}) == "ask", prefiks
+        assert _dec(prefiks + "ha_call_service", {"domain": "light"}) == "ask", prefiks
+        assert _dec(prefiks + "HassTurnOn", {}) == "ask", prefiks
+        assert _dec(prefiks + "ha_get_app", {}) == "ask", prefiks
