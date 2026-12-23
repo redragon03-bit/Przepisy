@@ -1,7 +1,7 @@
 // Testy przeliczania porcji: npm test (Node uruchamia TypeScript bez budowania)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatKitchenAmount, scaleStep, scaleText, servingsText } from "./scale.ts";
+import { findPanSize, formatKitchenAmount, panScale, scaleStep, scaleText, servingsText } from "./scale.ts";
 
 test("ułamki w linijce składnika", () => {
   assert.equal(scaleText("1/2 szklanki mleka", null, 2), "1 szklanki mleka");
@@ -41,4 +41,22 @@ test("porcje z odmianą, gdy w przepisie jest sama liczba", () => {
   assert.equal(servingsText("22"), "22 porcje");
   assert.equal(servingsText("na 6 osób"), "na 6 osób");
   assert.equal(servingsText(""), "");
+});
+
+test("przelicznik formy", () => {
+  assert.equal(panScale([28], [24])!.toFixed(2), "0.73");
+  assert.equal(panScale([20, 30], [24, 34])!.toFixed(2), "1.36");
+  assert.equal(panScale([24], [24]), 1);
+  assert.equal(panScale([], [24]), null);
+  assert.equal(panScale([26], [0]), null);
+});
+
+test("wymiary formy z treści przepisu", () => {
+  assert.deepEqual(findPanSize(["Piecz w tortownicy o średnicy 26 cm."]), [26]);
+  assert.deepEqual(findPanSize(["Ciasto wyłóż na blachę 20x30 cm"]), [20, 30]);
+  assert.deepEqual(findPanSize(["Forma 24 cm"]), [24]);
+  assert.deepEqual(findPanSize(["Piecz 40 minut w 180°C"]), []);
+  assert.deepEqual(findPanSize(["Pokrój w kostkę 2 cm"]), []);
+  assert.deepEqual(findPanSize(["Z ciasta uformuj wałek o średnicy 4 cm"]), []);
+  assert.deepEqual(findPanSize(["Przełóż do formy, wyrównaj na grubość 2 cm"]), []);
 });

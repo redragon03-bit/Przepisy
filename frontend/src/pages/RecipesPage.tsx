@@ -26,6 +26,8 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "az", label: "A–Z" },
 ];
 
+const QUICK_MINUTES = 30;
+
 // Serwer zwraca od najnowszych, resztę sortujemy na telefonie
 function sorted(recipes: RecipeSummary[], sort: Sort) {
   const list = [...recipes];
@@ -42,11 +44,13 @@ type SavedList = {
   favorites: boolean;
   showFilters: boolean;
   sort: Sort;
+  // Tylko przepisy do 30 minut (z podanym czasem)
+  quick: boolean;
   scrollY: number;
 };
 
 function loadSaved(): SavedList {
-  const empty = { q: "", ingredients: [], category: "", favorites: false, showFilters: false, sort: "new" as Sort, scrollY: 0 };
+  const empty = { q: "", ingredients: [], category: "", favorites: false, showFilters: false, sort: "new" as Sort, quick: false, scrollY: 0 };
   try {
     return { ...empty, ...JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}") };
   } catch {
@@ -123,6 +127,7 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
   const [total, setTotal] = useState(cache?.total ?? stored?.length ?? 0);
   const [showFilters, setShowFilters] = useState(saved.showFilters);
   const [sort, setSort] = useState<Sort>(saved.sort);
+  const [quick, setQuick] = useState(saved.quick);
   const navigate = useNavigate();
   const [recipes, setRecipes] = useState<RecipeSummary[] | null>(cache?.recipes ?? stored);
   const [images, setImages] = useState<ImageSearchProgress | null>(null);
@@ -132,8 +137,8 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
   }, []);
 
   useEffect(() => {
-    save({ ...loadSaved(), q, ingredients, category, favorites, showFilters, sort });
-  }, [q, ingredients, category, favorites, showFilters, sort]);
+    save({ ...loadSaved(), q, ingredients, category, favorites, showFilters, sort, quick });
+  }, [q, ingredients, category, favorites, showFilters, sort, quick]);
 
   useEffect(() => {
     if (recipes) cache = { recipes, categories, uncategorized, total };
@@ -219,12 +224,14 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
   const visible = categories.filter((c) => c.recipe_count > 0 || c.name === category);
 
   // Przepis usunięty przed chwilą (można go jeszcze przywrócić "Cofnij") nie pojawia się na liście
-  const visibleRecipes = recipes && recipes.filter((r) => !isHidden(r.id));
+  // "Do 30 min" liczymy na telefonie: przepisy bez podanego czasu odpadają
+  const visibleRecipes =
+    recipes && recipes.filter((r) => !isHidden(r.id) && (!quick || (r.total_minutes != null && r.total_minutes > 0 && r.total_minutes <= QUICK_MINUTES)));
   const shown = visibleRecipes && sorted(visibleRecipes, sort);
-  const filtering = Boolean(q || ingredients.length || category || favorites);
+  const filtering = Boolean(q || ingredients.length || category || favorites || quick);
   const recent = !filtering && visibleRecipes ? recentRecipeIds().flatMap((id) => visibleRecipes.filter((r) => r.id === id)) : [];
   const forgotten = !filtering && visibleRecipes ? longNotCooked(visibleRecipes) : [];
-  const activeFilters = ingredients.length + (sort !== "new" ? 1 : 0);
+  const activeFilters = ingredients.length + (sort !== "new" ? 1 : 0) + (quick ? 1 : 0);
 
   const randomRecipe = () => {
     if (!shown?.length) return;
@@ -344,6 +351,12 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
                     {s.label}
                   </button>
                 ))}
+              </div>
+              <p className="muted small">Czas:</p>
+              <div className="chips">
+                <button type="button" className={`chip ${quick ? "selected" : ""}`} aria-pressed={quick} onClick={() => setQuick(!quick)}>
+                  ⏱️ do {QUICK_MINUTES} min
+                </button>
               </div>
             </>
           )}

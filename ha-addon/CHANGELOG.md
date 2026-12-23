@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.33.0
+
+- Po „Ugotowane!” produkty z „W domu” użyte w przepisie są zaznaczone do usunięcia (lista do rozwinięcia, z „Cofnij”). W Zakupach można dopisać kilka pozycji naraz: „mleko, chleb, masło” albo wklejone w liniach.
+- Przepisy: filtr „⏱️ do 30 min” w Filtrach. Stuknięcie w liczbę porcji otwiera przelicznik formy („tortownica 24 cm zamiast 26”).
+- Home Assistant: o 20:00 przypomnienie, gdy przepis z planu na jutro trzeba zacząć wieczorem (namoczyć, zamarynować, rozmrozić; wyłącznik w Ustawienia → Informacje), i nowy czujnik sensor.przepisy_zakupy z liczbą pozycji do kupienia.
+
 ## 0.32.1
 
 - Tryb gotowania: „✅ Ugotowane” po ostatnim kroku znów pokazuje panel z oceną, notatką i zdjęciem. Od wersji 0.28.0 otwierał się pod ekranem gotowania i nie było go widać.

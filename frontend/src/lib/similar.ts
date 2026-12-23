@@ -185,3 +185,13 @@ export function byProduct(a: string, b: string): number {
 export function sameText(a: string, b: string): boolean {
   return fold(a).split(/\s+/).filter(Boolean).join(" ") === fold(b).split(/\s+/).filter(Boolean).join(" ");
 }
+
+// Produkty z "W domu" zużyte w przepisie (do usunięcia po "Ugotowane!"). Wystarczy jeden człon
+// składnika: "sól" w domu jest zużyta w "sól i pieprz", "masło" w "masło lub margaryna".
+export function usedFromPantry(pantry: string[], ingredients: string[]): string[] {
+  const parts = ingredients
+    .flatMap((name) => [name, ...name.replace(/\(.*?\)/g, " ").split(/\s*,(?!\d)\s*|\s+(?:i|oraz|lub|albo)\s+|\s*\/\s*/i)])
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return pantry.filter((have) => parts.some((part) => covers(have, part)));
+}

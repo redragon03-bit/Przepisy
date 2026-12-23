@@ -375,6 +375,15 @@ export interface PlanSuggestionOut {
   days: PlanSuggestionDay[];
 }
 
+export interface PrepReminderIn {
+  enabled: boolean;
+}
+
+export interface PrepReminderOut {
+  enabled: boolean;
+  available: boolean;
+}
+
 export interface PromoHit {
   ingredient: string;
   store: string;

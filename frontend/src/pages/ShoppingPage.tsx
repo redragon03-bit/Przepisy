@@ -7,6 +7,7 @@ import SwipeRow from "../components/SwipeRow";
 import { useHiddenPromoStores, usePromoBadges } from "../lib/promoBadges";
 import { useRemembered } from "../lib/remember";
 import { forgetPantry } from "../lib/usePantry";
+import { itemsWord, splitItems } from "../lib/shopping";
 import { byProduct, findSame, sameProduct, sameText } from "../lib/similar";
 import { applyChange, cachedItems, cacheItems, Change, pendingChanges, queueChange, sendChanges } from "../lib/offlineShopping";
 import { useToast } from "../lib/toast";
@@ -87,9 +88,14 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
   const { pull, refreshing, ready } = usePullToRefresh(refresh);
 
   // Każda zmiana: od razu na ekranie i w kolejce, potem na serwer
-  const change = (c: Change, list = items ?? []) => {
+  // `send` false: tylko do kolejki (kilka pozycji naraz wysyłamy i odświeżamy raz, na końcu)
+  const change = (c: Change, list = items ?? [], send = true) => {
     setItems(applyChange(list, c));
     queueChange(c);
+    if (send) sendQueued(c.op);
+  };
+
+  const sendQueued = (op: Change["op"]) => {
     sendChanges().then((sent) => {
       setOffline(!sent);
       // Odhaczenie i dopisanie zmieniają spiżarnię - znaczniki "brak" liczymy od nowa
@@ -99,9 +105,9 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
       }
       // Nowa albo przemianowana pozycja dostaje od serwera numer, dział sklepu i promocje
       // Serwer porządkuje też powtórzenia (dopisane znika z "Kupione", odznaczone łączy się z taką samą)
-      if (sent && (c.op === "add" || c.op === "rename")) refresh();
+      if (sent && (op === "add" || op === "rename")) refresh();
       // Po odhaczeniu sama lista (bez pytania HA przy każdym stuknięciu w sklepie)
-      if (sent && c.op === "check") {
+      if (sent && op === "check") {
         api
           .listShopping()
           .then((fresh) => setItems(pendingChanges().reduce(applyChange, fresh)))
@@ -118,8 +124,15 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
     }
   };
 
+  // Kilka pozycji naraz ("mleko, chleb, masło" albo wklejone w liniach)
+  const parts = splitItems(text);
+  const many = parts.length > 1;
+  // Te, które już są na liście do kupienia (nie zdublujemy ich)
+  const present = many ? parts.filter((part) => findSame(part, (items ?? []).filter((i) => !i.checked), (i) => i.text)) : [];
+  const fresh = parts.filter((part) => !present.includes(part));
+
   // Ten sam produkt już jest na liście ("Kurczak piersi" przy "Pierś z kurczaka") - nie dublujemy go
-  const same = findSame(text, items ?? [], (i) => i.text);
+  const same = many ? undefined : findSame(text, items ?? [], (i) => i.text);
   const inPantry = same ? undefined : findSame(text, pantryNames, (n) => n);
 
   const addNew = () => {
@@ -127,9 +140,40 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
     setText("");
   };
 
+  // Każda pozycja osobno: nowa trafia na listę, kupiona wraca, a ta, która już jest, się nie dubluje
+  const addMany = () => {
+    let list = items ?? [];
+    let added = 0;
+    const skipped: string[] = [];
+    // Tymczasowe ujemne numery: każda pozycja inny, także w tej samej milisekundzie,
+    // i bez zderzenia z -Date.now() z pojedynczego dodawania
+    const stamp = Date.now() * 100;
+    parts.forEach((part, i) => {
+      const twin = findSame(part, list, (item) => item.text);
+      let c: Change;
+      if (!twin) {
+        c = { op: "add", id: -(stamp + i), text: part };
+        added++;
+      } else if (twin.checked) {
+        c = { op: "check", id: twin.id, checked: false };
+        added++;
+      } else {
+        skipped.push(twin.text);
+        return;
+      }
+      change(c, list, false);
+      list = applyChange(list, c);
+    });
+    setText("");
+    if (added) sendQueued("add");
+    const already = skipped.length ? `Już były: ${skipped.join(", ")}.` : "";
+    toast(added ? `Dodano ${added} ${itemsWord(added)}. ${already}`.trim() : already);
+  };
+
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
+    if (many) return addMany();
     if (!same) return addNew();
     setText("");
     if (same.checked) {
@@ -276,10 +320,30 @@ export default function ShoppingPage({ haEnabled, owner }: { haEnabled: boolean;
       {offline && <p className="box warning small">Brak połączenia - zmiany zapiszą się, gdy wróci internet.</p>}
 
       <form className="row" onSubmit={add}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Dopisz, np. papier do pieczenia" enterKeyHint="done" />
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          // Wklejona lista w liniach: pole w jednej linii zgubiłoby podział, więc linie zamieniamy na przecinki
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text");
+            if (!pasted.includes("\n")) return;
+            e.preventDefault();
+            const input = e.currentTarget;
+            const start = input.selectionStart ?? text.length;
+            const end = input.selectionEnd ?? text.length;
+            setText(text.slice(0, start) + splitItems(pasted).join(", ") + text.slice(end));
+          }}
+          placeholder="Dopisz, np. papier do pieczenia"
+          enterKeyHint="done"
+        />
         <button disabled={!text.trim()}>Dodaj</button>
       </form>
-      {same ? (
+      {many ? (
+        <p className="similar-hint small">
+          {fresh.length ? `Dodam ${fresh.length} ${itemsWord(fresh.length)}: ${fresh.join(", ")}` : "Nic nowego"}
+          {present.length > 0 && ` (już są: ${present.join(", ")})`}
+        </p>
+      ) : same ? (
         <p className="similar-hint small">
           {same.checked ? "Już kupione" : "Już jest na liście"}: <b>{same.text}</b>
           {same.checked ? " - Dodaj przywróci to na listę." : " - Dodaj go nie zdubluje."}{" "}

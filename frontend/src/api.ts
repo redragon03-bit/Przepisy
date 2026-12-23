@@ -35,6 +35,7 @@ export type PantryItem = Api.PantryItem;
 export type ReceiptScan = Api.ReceiptScanOut;
 export type ReceiptLine = Api.ReceiptLineOut;
 export type ReceiptSettings = Api.ReceiptSettingsOut;
+export type PrepReminder = Api.PrepReminderOut;
 export type ReceiptApplyLine = Api.ReceiptApplyLine;
 export type PlanSuggestion = Api.PlanSuggestionOut;
 export type DuplicateGroup = Api.DuplicateGroup;
@@ -284,6 +285,9 @@ export const api = {
     request<PantryItem[]>("POST", "/api/pantry/rename", { name, new_name: newName }),
 
   receiptSettings: () => request<ReceiptSettings>("GET", "/api/receipts/settings"),
+  // Przypomnienie o 20:00 o krokach na jutro (namoczyć, zamarynować) - tylko właściciel
+  prepReminder: () => request<PrepReminder>("GET", "/api/timers/prep-reminder"),
+  setPrepReminder: (enabled: boolean) => request<PrepReminder>("PUT", "/api/timers/prep-reminder", { enabled }),
   setReceiptsEnabled: (enabled: boolean) => request<ReceiptSettings>("PUT", "/api/receipts/settings", { enabled }),
   scanReceipt: (files: File[]) => {
     const form = new FormData();
