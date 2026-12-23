@@ -1345,6 +1345,17 @@ body:has(.chat-input) .back-to-top {
   animation: fade-in 0.15s;
 }
 
+/* Tryb gotowania zakrywa cały ekran (z-index 20, jego minutniki 25): panel „Jak wyszło?” musi być
+   nad nim, a że nie ma tam paska zakładek, sięga do samego dołu */
+body:has(.cooking) .sheet-backdrop {
+  inset: 0;
+  z-index: 26;
+}
+
+body:has(.cooking) .sheet {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
 .sheet-tile {
   display: flex;
   flex-direction: column;
@@ -2674,6 +2685,11 @@ body:has(.fab) .back-to-top {
 
 :root.kb-open .chat {
   padding-bottom: 0;
+}
+
+/* Koniec rozmowy ma stanąć nad polem wpisywania, a nie pod nim: tyle miejsca na pole zostawia .page */
+:root.kb-open .chat > :last-child {
+  scroll-margin-bottom: 76px;
 }
 
 .chat-input textarea {

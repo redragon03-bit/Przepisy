@@ -26,7 +26,6 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from bs4 import BeautifulSoup
-from PIL import Image
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -34,7 +33,7 @@ from ..database import SessionLocal, fold
 from ..models import PromoLeaflet, PromoPage, Promotion
 from . import ai
 from .fetcher import FetchError, fetch_html, fetch_image, fetch_json
-from .images import image_for_ai
+from .images import image_for_ai, open_image
 
 log = logging.getLogger(__name__)
 
@@ -414,7 +413,7 @@ def crop_product(jpeg: bytes, box: list[int]) -> str:
     if bottom - top < 20 or right - left < 20:  # za mały prostokąt - pewnie pomyłka AI
         return ""
     try:
-        page = Image.open(io.BytesIO(jpeg))
+        page = open_image(io.BytesIO(jpeg))
         width, height = page.size
         crop = page.crop((left * width // 1000, top * height // 1000, right * width // 1000,
                           bottom * height // 1000)).convert("RGB")

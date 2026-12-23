@@ -294,7 +294,7 @@ export const api = {
   applyReceipt: (store: string, items: ReceiptApplyLine[]) =>
     request<PantryItem[]>("POST", "/api/receipts/apply", { store, items }),
 
-  // Backend nie pamięta rozmowy - wysyłamy całą historię (bez list polecanych przepisów)
+  // Backend nie pamięta rozmowy - wysyłamy jej historię (bez list polecanych przepisów)
   chat: (messages: ChatMessage[], signal?: AbortSignal) =>
     request<ChatReply>(
       "POST",

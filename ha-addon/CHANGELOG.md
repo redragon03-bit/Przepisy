@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.32.1
+
+- Tryb gotowania: „✅ Ugotowane” po ostatnim kroku znów pokazuje panel z oceną, notatką i zdjęciem. Od wersji 0.28.0 otwierał się pod ekranem gotowania i nie było go widać.
+- Czat: w jednej rozmowie można zadać dowolnie dużo pytań, wcześniej od 21. był już tylko błąd. Po wysunięciu klawiatury koniec ostatniej odpowiedzi nie chowa się pod polem wpisywania.
+- Bezpieczeństwo: nowa biblioteka do zdjęć (stara miała znane luki), a aplikacja otwiera tylko formaty używane na stronach i w telefonach. Wczytują się też zdjęcia AVIF.
+
 ## 0.32.0
 
 - Przepisy offline i zapamiętane ekrany (promocje, plan, Co ugotuję?) leżą teraz w większej pamięci telefonu (IndexedDB). Wcześniej przy wielu przepisach mogło zabraknąć miejsca i przestawała się zapisywać także lista zakupów offline i minutniki. Zapisane przepisy przenoszą się same.
