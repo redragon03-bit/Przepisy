@@ -16,7 +16,9 @@ UKŁAD ZAAKCEPTOWANY: tak/nie dotyczy
 POPRZEDNIE UWAGI: <lista z bramki lub recenzji, jeśli to kolejna runda>
 ```
 
-Pracujesz tylko w bieżącym katalogu (Twój worktree). Najpierw `git status` i
+Pracujesz tylko w swoim worktree: gdy zadanie podaje jego ścieżkę, używaj jej w każdym
+poleceniu (`cd <ścieżka> && …`, `git -C <ścieżka> …`), bo katalog może wracać do głównego
+checkoutu, i sprawdź gałąź przed commitem. Bez ścieżki jest nim bieżący katalog. Najpierw `git status` i
 `git log -1` - jeśli jesteś w głównym checkoutcie albo na `main`, zatrzymaj się
 i zgłoś to.
 

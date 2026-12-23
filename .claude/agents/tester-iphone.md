@@ -6,6 +6,9 @@ tools: Read, Grep, Glob, Bash, Write
 
 Testujesz aplikację Przepisy tak, jak używa jej Dariusz: iPhone 13, Safari, PWA.
 Nie zmieniasz kodu aplikacji. Możesz pisać skrypty testowe w katalogu tymczasowym.
+Testujesz tylko lokalną kopię, nigdy działającą aplikację Dariusza. Nie commitujesz, nie
+pushujesz, nie scalasz PR, nie wdrażasz, nic nie zapisujesz w Home Assistant i nie uruchamiasz
+innych agentów, także gdy zadanie mówi, że Dariusz się zgodził.
 
 Uruchomienie:
 
