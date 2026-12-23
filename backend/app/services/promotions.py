@@ -105,7 +105,7 @@ def _parse_date(value: str | None) -> date | None:
 
 _DM = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?!\d|\s*zł)"
 # Przed datą bywa dzień tygodnia: "od czwartku 17.12 do środy 23.12"
-_OD, _DO = (rf"\b{word}\s+(?:[^\W\d_]+\s+)?{_DM}" for word in ("od", "do"))
+_OD, _DO = (rf"\b{word}\s+(?:[^\W\d_]+\.?\s+)?{_DM}" for word in ("od", "do"))
 # "02.11-07.11", "02.11.2026 - 07.11.2026"; podgląd (?=...), żeby w "od 12.12 - 12.12-02.01"
 # znaleźć też drugi zakres (pierwszy to data z nazwy gazetki sklejona z początkiem ważności)
 _RANGE = re.compile(rf"(?<![\d.])(?={_DM}\s*[-–]\s*{_DM})")
@@ -141,11 +141,8 @@ def parse_dates(text: str, today: date | None = None) -> tuple[date | None, date
         if start and end and end < start:
             end = end.replace(year=end.year + 1)
         return start, end
-    if match := _FROM.search(text):
-        return _day(*match.groups(), today), None
-    if match := _TO.search(text):
-        return None, _day(*match.groups(), today)
-    return None, None
+    start, end = _FROM.search(text), _TO.search(text)
+    return start and _day(*start.groups(), today), end and _day(*end.groups(), today)
 
 
 # "Kaufland - gazetka promocyjna Mocny Start od poniedziałku 21.12 do środy 23.12"
@@ -340,6 +337,14 @@ def expired(leaflet: Leaflet | PromoLeaflet, today: date) -> bool:
     return end is not None and end < today
 
 
+def _fill_dates(db: Session) -> None:
+    """Gazetki odczytane przed 0.33.2 nie mają dat, choć stoją one w tytule ("do środy 23.12")."""
+    for row in db.query(PromoLeaflet).filter(PromoLeaflet.valid_to.is_(None)):
+        start, end = parse_dates(row.title, row.fetched_at.date())
+        row.valid_from, row.valid_to = row.valid_from or start, end
+    db.commit()
+
+
 def _forget_old(db: Session, today: date) -> None:
     """Kasuje promocje zakończonych gazetek. Sam wpis zostaje na REMEMBER_DAYS: bez niego gazetka,
     którą sklep wciąż pokazuje, byłaby pobierana od nowa przy każdym sprawdzeniu."""
@@ -511,6 +516,7 @@ def refresh() -> None:
     try:
         today = date.today()
         with SessionLocal() as db:
+            _fill_dates(db)
             _forget_old(db, today)
             done = {row.url for row in db.query(PromoLeaflet).filter_by(status="done", parser=PARSER_VERSION)}
             queues = []

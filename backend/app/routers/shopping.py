@@ -240,10 +240,12 @@ def _rename_in_ha(db: Session, item: ShoppingItem) -> None:
 @router.delete("/{item_id}", status_code=204)
 def delete_item(item_id: int, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
     item = _get(db, item_id, user)
-    ha_changes = [(item.ha_text, "remove")] if item.ha_text else []
-    db.delete(item)
+    # Najpierw HA (zapis do bazy jeszcze się nie zaczął, więc nikogo nie blokuje): gdyby pozycja
+    # zniknęła najpierw z bazy, synchronizacja w tym czasie dopisałaby ją z HA od nowa
+    if item.ha_text:
+        shopping.update_in_home_assistant([(item.ha_text, "remove")])
+    db.query(ShoppingItem).filter_by(id=item_id).delete()
     db.commit()
-    shopping.update_in_home_assistant(ha_changes)
     _publish(user)
 
 
@@ -256,13 +258,15 @@ def clear(only_checked: bool = True, db: Session = Depends(get_db), user: Curren
     query = _mine(db, user)
     if only_checked:
         query = query.filter(ShoppingItem.checked.is_(True))
-    else:
+    items = query.all()
+    # Najpierw HA, potem jeden krótki zapis - jak w delete_item
+    shopping.update_in_home_assistant([(i.ha_text, "remove") for i in items if i.ha_text])
+    if not only_checked:
         # Cała lista wyczyszczona - plan można znów dodać do zakupów
         db.query(MealPlanEntry).filter(owned(MealPlanEntry.user_id, user)).update({"in_shopping": False})
-    ha_changes = [(i.ha_text, "remove") for i in query if i.ha_text]
-    query.delete()
+    # Tylko pozycje z początku: dopisane, gdy czekaliśmy na HA, zostają
+    db.query(ShoppingItem).filter(ShoppingItem.id.in_([i.id for i in items])).delete()
     db.commit()
-    shopping.update_in_home_assistant(ha_changes)
     _publish(user)
 
 

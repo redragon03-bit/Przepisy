@@ -6,6 +6,7 @@ trafiałby na dysk tylko po to, żeby zaraz go odrzucić.
 
 Zależności w routerach zostają - to jest dodatkowe, wcześniejsze sito. Dokładne limity na jeden
 plik (z komunikatem o konkretnym zdjęciu) dalej pilnują routery przez services/uploads.py.
+Ścieżki porównujemy bez `root_path`, bo aplikacja działa zawsze pod głównym adresem (serve.py).
 """
 
 import re

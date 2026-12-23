@@ -199,7 +199,7 @@ if static_dir and static_dir.exists():
     def frontend(path: str):
         file = (static_dir / path).resolve()
         if path and file.is_file() and file.is_relative_to(static_dir.resolve()):
-            return FileResponse(file, headers=static_cache(path))
+            return FileResponse(file, headers=static_cache(file.relative_to(static_dir.resolve()).as_posix()))
         if path.startswith("api/"):
             raise HTTPException(404)
         return FileResponse(static_dir / "index.html", headers={"Cache-Control": "no-cache"})

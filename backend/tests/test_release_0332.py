@@ -21,6 +21,7 @@ from app.main import app, static_cache
 from app.models import PromoLeaflet, Promotion, ShoppingItem
 from app.services import ai, fetcher, images, importer, promotions, shopping
 from app.services.ai import AiIngredient, AiRecipe, AiStep
+from app.services.ingredients import split_different
 from tests.test_ai import RESULT, _only
 from tests.test_release_0190 import home_assistant  # noqa: F401 - fixture
 
@@ -138,6 +139,28 @@ def test_zmiana_nazwy_nie_wskrzesza_pozycji_usunietej_w_trakcie(client, home_ass
     assert client.get("/api/shopping").json() == []
 
 
+@pytest.mark.parametrize("usun", [
+    lambda client, item: client.delete(f"/api/shopping/{item['id']}"),
+    lambda client, item: client.post("/api/shopping/clear?only_checked=false"),
+], ids=["jedna", "cala-lista"])
+def test_usunieta_nie_wraca_gdy_ktos_synchronizuje(client, home_assistant, monkeypatch, usun):  # noqa: F811
+    item, = dodaj_z_ha(client, "mleko")
+    real = shopping.update_in_home_assistant
+    dopisane = []
+
+    def w_trakcie(changes):
+        if changes and not dopisane:
+            dopisane.append(1)
+            client.post("/api/shopping/sync")  # drugi telefon otwiera zakupy
+            client.post("/api/shopping", json={"text": "chleb"})
+        real(changes)
+
+    monkeypatch.setattr(shopping, "update_in_home_assistant", w_trakcie)
+    assert usun(client, item).status_code == 204
+    assert [i["text"] for i in client.post("/api/shopping/sync").json()] == ["chleb"]
+    assert home_assistant.items == []
+
+
 def test_odhaczenie_i_nowa_nazwa_naraz(client, home_assistant):  # noqa: F811
     item, = dodaj_z_ha(client, "chleb")
     client.patch(f"/api/shopping/{item['id']}", json={"checked": True, "text": "bułki"})
@@ -166,6 +189,14 @@ def test_kupione_cukierki_nie_wpisuja_cukru(client):
         item = client.post("/api/shopping", json={"text": text}).json()
         client.patch(f"/api/shopping/{item['id']}", json={"checked": True})
     assert not {"cukier", "oliwa"} & set(client.get("/api/pantry").json())
+
+
+@pytest.mark.parametrize("a, b", [
+    ("fasola", "fasolka szparagowa"), ("śmietana kwaśna", "śmietanka 30%"), ("oliwa z oliwek", "oliwki zielone"),
+    ("cukier", "cukierki"),
+])
+def test_ai_nie_laczy_podobnie_brzmiacych_produktow(a, b):
+    assert split_different([a, b]) == []
 
 
 # --- Mniejsze odpowiedzi i pamięć telefonu ---
@@ -235,6 +266,9 @@ def test_daty_z_naglowka_gazetki():
     # Pierwszy "zakres" to data z nazwy sklejona z początkiem ważności - gazetka wyglądała na zakończoną
     assert promotions.parse_dates("Hity i inspiracje, od 12.12 - 12.12-02.01 aktualna", DZIS) == (
         date(2026, 12, 12), date(2027, 1, 2))
+    assert promotions.parse_dates("Od pon. 21.12 do śr. 23.12", DZIS) == (date(2026, 12, 21), date(2026, 12, 23))
+    assert promotions.parse_dates("Hity od 12.12, katalog do środy 23.12", DZIS) == (
+        date(2026, 12, 12), date(2026, 12, 23))
     assert promotions.parse_dates("Od 10.99 zł do 20.12 zł", DZIS) == (None, None)
 
 
@@ -285,6 +319,17 @@ def test_zakonczona_gazetka_nie_jest_pobierana_od_nowa(client, monkeypatch):
     with SessionLocal() as db:
         zostala, = db.query(PromoLeaflet).all()
         assert zostala.url == adres.format(1) and zostala.promotions == []
+
+
+def test_stare_wpisy_dostaja_daty_z_tytulu(client, monkeypatch):
+    koniec = dni(-2)
+    gazetka("trwa", fetched=datetime.now() - timedelta(days=5), title=f"Od wtorku do środy {koniec:%d.%m}")
+    gazetka("koniec", fetched=datetime.now() - timedelta(days=5), title=f"Od wtorku do środy {dni(1):%d.%m}")
+    monkeypatch.setattr(promotions, "configured_stores", lambda: [])
+    promotions.refresh()
+    assert [p["name"] for p in client.get("/api/promotions").json()] == ["trwa"]
+    with SessionLocal() as db:
+        assert db.query(PromoLeaflet).filter_by(url="trwa").one().valid_to == koniec
 
 
 def test_glowna_gazetka_miesci_sie_w_limicie(client, monkeypatch):
@@ -373,6 +418,16 @@ PLIK = b'--x\r\nContent-Disposition: form-data; name="files"; filename="a.jpg"\r
 def test_bez_logowania_serwer_nie_czyta_pliku(client, path):
     kod, odpowiedz, przeczytane = wyslij(path, [FORM], [PLIK, b"x" * 1000])
     assert (kod, odpowiedz["detail"], przeczytane) == (401, "Zaloguj się", 0)
+
+
+def test_kazdy_zapis_wymaga_logowania(client):
+    """Nowa trasa bez logowania musi trafić na tę listę świadomie."""
+    client.cookies.clear()
+    bez_logowania = {
+        path for path, methods in app.openapi()["paths"].items() for method in methods
+        if method not in ("get", "head") and client.request(
+            method, path.replace("{", "").replace("}", ""), content=b"").status_code != 401}
+    assert bez_logowania == body_guard.PUBLIC
 
 
 def test_domownik_nie_wysyla_kopii(client):
