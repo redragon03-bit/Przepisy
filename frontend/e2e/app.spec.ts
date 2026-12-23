@@ -2002,7 +2002,7 @@ test("zakupy: kilka pozycji naraz po przecinkach albo wklejonych w liniach", asy
   await page.getByRole("link", { name: "Zakupy" }).click();
   const input = page.getByPlaceholder("Dopisz, np. papier do pieczenia");
   await input.fill("mleko 3,2%, chleb, masło");
-  await expect(page.getByText("Dodam 3 pozycje: mleko 3,2%, chleb, masło")).toBeVisible();
+  await expect(page.getByText("Dodam 2 pozycje: mleko 3,2%, masło (już są: chleb)")).toBeVisible();
   await page.screenshot({ path: "test-results/zakupy-kilka-pozycji.png" });
   await page.getByRole("button", { name: "Dodaj", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Dodano 2 pozycje. Już były: chleb.");
@@ -2044,6 +2044,7 @@ test("przepis: przelicznik formy (tortownica 24 cm zamiast 26)", async ({ page }
   const sheet = page.getByRole("dialog", { name: "Przelicz na formę" });
   await expect(sheet.getByPlaceholder("np. 28")).toHaveValue("26");
   await sheet.getByPlaceholder("np. 24").fill("24");
+  await expect(sheet.getByPlaceholder("drugi bok").first()).toBeVisible();
   await expect(sheet.getByText("Składniki × 0,85")).toBeVisible();
   await page.screenshot({ path: "test-results/przelicznik-formy.png" });
   await sheet.getByRole("button", { name: "Przelicz składniki" }).click();

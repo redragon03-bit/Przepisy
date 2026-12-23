@@ -57,4 +57,6 @@ test("wymiary formy z treści przepisu", () => {
   assert.deepEqual(findPanSize(["Forma 24 cm"]), [24]);
   assert.deepEqual(findPanSize(["Piecz 40 minut w 180°C"]), []);
   assert.deepEqual(findPanSize(["Pokrój w kostkę 2 cm"]), []);
+  assert.deepEqual(findPanSize(["Z ciasta uformuj wałek o średnicy 4 cm"]), []);
+  assert.deepEqual(findPanSize(["Przełóż do formy, wyrównaj na grubość 2 cm"]), []);
 });

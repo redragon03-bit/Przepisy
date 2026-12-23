@@ -58,7 +58,8 @@ export default function IngredientsSection({
         {pan ? (
           <span className="stepper">
             <button type="button" className="servings-label" onClick={() => setPanSheet(true)}>
-              ⌀ {pan.label} cm (× {formatAmount(pan.scale)})
+              {pan.label.includes("×") ? "" : "⌀ "}
+              {pan.label} cm (× {formatAmount(pan.scale)})
             </button>
           </span>
         ) : baseServings && servings ? (

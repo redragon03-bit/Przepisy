@@ -19,30 +19,22 @@ export default function PanSheet({
   active: boolean;
 }) {
   const found = findPanSize([...recipe.ingredients.map((i) => i.text), ...recipe.steps.map((s) => s.text), recipe.description]);
-  const [from, setFrom] = useState(found.join(" x "));
-  const [to, setTo] = useState("");
-  const parse = (text: string) =>
-    text
-      .split(/[x×*]/)
-      .map((n) => Number(n.trim().replace(",", ".")))
-      .filter((n) => n > 0)
-      .slice(0, 2);
+  // Każda forma: średnica albo pierwszy bok i (dla prostokątnej) drugi bok - osobne pola, bo
+  // klawiatura liczbowa iPhone'a nie ma znaku "x"
+  const [from, setFrom] = useState([String(found[0] ?? ""), String(found[1] ?? "")]);
+  const [to, setTo] = useState(["", ""]);
+  const parse = (dims: string[]) => dims.map((n) => Number(n.trim().replace(",", "."))).filter((n) => n > 0);
   const scale = panScale(parse(from), parse(to));
+  const label = parse(to).map((n) => formatAmount(n)).join(" × ");
 
   return (
     <Sheet title="Przelicz na formę" onClose={onClose}>
       <div className="pan-form">
-        <p className="muted small">Średnica okrągłej formy albo boki prostokątnej (np. 20 x 30), w cm.</p>
-        <label>
-          Forma w przepisie
-          <input inputMode="decimal" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="np. 28" />
-        </label>
-        <label>
-          Twoja forma
-          <input inputMode="decimal" value={to} onChange={(e) => setTo(e.target.value)} placeholder="np. 24" />
-        </label>
+        <p className="muted small">W cm: średnica okrągłej formy, a przy prostokątnej oba boki.</p>
+        <DimsField title="Forma w przepisie" value={from} onChange={setFrom} example="28" />
+        <DimsField title="Twoja forma" value={to} onChange={setTo} example="24" />
         <p className="pan-result">{scale ? `Składniki × ${formatAmount(scale)}` : "Wpisz oba wymiary"}</p>
-        <button type="button" className="primary wide" disabled={!scale} onClick={() => scale && onApply(scale, to.trim())}>
+        <button type="button" className="primary wide" disabled={!scale} onClick={() => scale && onApply(scale, label)}>
           Przelicz składniki
         </button>
         {active && (
@@ -52,5 +44,28 @@ export default function PanSheet({
         )}
       </div>
     </Sheet>
+  );
+}
+
+function DimsField({ title, value, onChange, example }: { title: string; value: string[]; onChange: (v: string[]) => void; example: string }) {
+  return (
+    <fieldset className="pan-dims">
+      <legend>{title}</legend>
+      <input
+        inputMode="decimal"
+        value={value[0]}
+        onChange={(e) => onChange([e.target.value, value[1]])}
+        placeholder={`np. ${example}`}
+        aria-label={`${title}: średnica albo bok`}
+      />
+      <span className="muted">×</span>
+      <input
+        inputMode="decimal"
+        value={value[1]}
+        onChange={(e) => onChange([value[0], e.target.value])}
+        placeholder="drugi bok"
+        aria-label={`${title}: drugi bok (prostokątna)`}
+      />
+    </fieldset>
   );
 }

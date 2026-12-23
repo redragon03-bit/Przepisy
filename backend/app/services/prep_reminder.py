@@ -27,9 +27,12 @@ HOUR = 20
 CHECK_EVERY_SECONDS = 5 * 60
 
 # Kroki, które trzeba zacząć dzień wcześniej
+# Tylko polecenia: "Dodaj ogórki marynowane", "Wsyp rozmrożony groszek" czy "Odstaw na 1 h do
+# wyrośnięcia" nie wymagają niczego dzień wcześniej
 _PREP = re.compile(
-    r"namocz|namacza|mocz(?:yć|yc|y się) przez|marynuj|marynow|zamarynuj|przez (?:całą )?noc|na noc\b|"
-    r"rozmro|rozmraża|wyjmij z zamraż|wyjąć z zamraż|odstaw na \d+\s*(?:h|godz)|zakwas",
+    r"\b(?:namocz|namocz(?:yć|ona|one|ony)|zamarynuj|marynuj|rozmroź|rozmrozić)\b|"
+    r"\b(?:wyjmij|wyjąć) z zamrażarki\b|"
+    r"\bprzez (?:całą )?noc\b|\bna (?:całą )?noc\b|\bodstaw(?:ić)? na (?:[6-9]|1\d|2[0-4])\s*(?:h|godz)",
     re.IGNORECASE,
 )
 
@@ -96,11 +99,12 @@ def check(now: datetime | None = None) -> bool:
             return False
         # Do północy sprawdzamy co 5 minut - przepis dodany do planu o 21:00 też się liczy
         found = tips(db, now.date() + timedelta(days=1))
-        if not found:
-            return False
+    # Zapamiętujemy dopiero po udanym wysłaniu - gdy HA akurat się restartuje, próba wróci za 5 minut
+    if not found or not timer_notify.send("🥘 Na jutro przygotuj wieczorem", message(found), time_sensitive=False):
+        return False
+    with SessionLocal() as db:
         _set(db, SENT, today)
         db.commit()
-    timer_notify.send("🥘 Na jutro przygotuj wieczorem", message(found), time_sensitive=False)
     return True
 
 

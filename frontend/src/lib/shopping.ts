@@ -8,11 +8,20 @@ export function shoppingMessage(result: { added: number; skipped: string[]; alre
 
 // Kilka pozycji wpisanych naraz: "mleko, chleb, masło" albo w osobnych liniach (wklejone).
 // Przecinek dziesiętny ("mleko 3,2%") nie dzieli.
+// Ilość po przecinku zostaje przy produkcie ("pomidory, 1 kg"), a punktory z wklejonej listy
+// ("- mleko", "1. chleb") znikają.
 export function splitItems(text: string): string[] {
-  return text
-    .split(/\s*(?:\n|;|,(?!\d))\s*/)
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const items: string[] = [];
+  for (const line of text.split(/\s*[\n;]\s*/)) {
+    const clean = line.replace(/^\s*(?:[-•*–]|\d+[.)])\s+/, "");
+    clean.split(/\s*,(?!\d)\s*/).forEach((part, i) => {
+      const value = part.trim();
+      if (!value) return;
+      if (i > 0 && /^\d/.test(value) && items.length) items[items.length - 1] += `, ${value}`;
+      else items.push(value);
+    });
+  }
+  return items;
 }
 
 // 1 pozycja, 2-4 pozycje (22-24...), 5+ pozycji

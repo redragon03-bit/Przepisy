@@ -1,9 +1,14 @@
 """0.33.0: przypomnienie dzień wcześniej (o 20:00 przez HA) i czujnik sensor.przepisy_zakupy."""
 
+import threading
+import time
 from datetime import date, datetime, timedelta
 
 from app.database import SessionLocal
 from app.services import plan_sensor, prep_reminder, timer_notify
+
+# Prawdziwa funkcja (conftest podmienia ją w testach na nic nierobiącą)
+REAL_PUBLISH_IN_BACKGROUND = plan_sensor.publish_in_background
 
 
 def make_recipe(client, title, steps):
@@ -35,7 +40,7 @@ def test_tips_find_steps_to_start_a_day_earlier(client):
 def test_reminder_sent_once_after_8_pm_and_can_be_switched_off(client, monkeypatch):
     sent = []
     monkeypatch.setattr(timer_notify, "enabled", lambda: True)
-    monkeypatch.setattr(timer_notify, "send", lambda title, message, time_sensitive=True: sent.append(message))
+    monkeypatch.setattr(timer_notify, "send", lambda title, message, time_sensitive=True: sent.append(message) or True)
     today = date.today()
     make = make_recipe(client, "Gołąbki", ["Kapustę wyjmij z zamrażarki dzień wcześniej i rozmroź."])
     plan(client, make, today + timedelta(days=1))
@@ -86,3 +91,50 @@ def test_shopping_sensor_is_sent_with_the_plan(client, monkeypatch):
     plan_sensor.publish()
     assert "http://ha.local:8123/api/states/sensor.przepisy_zakupy" in urls
     assert "http://ha.local:8123/api/states/sensor.przepisy_dzis" in urls
+
+
+def test_steps_that_do_not_need_the_evening_before():
+    for text in ("Odstaw na 1 h do wyrośnięcia.", "Dodaj ogórki marynowane.", "Wsyp rozmrożony groszek.",
+                 "Wlej zakwas i zagotuj.", "Gotuj 20 minut."):
+        assert prep_reminder._snippet(text) == "", text
+    for text in ("Fasolę namocz na noc.", "Mięso zamarynuj.", "Odstaw na 12 h w chłodne miejsce.",
+                 "Wyjmij z zamrażarki i rozmroź w lodówce."):
+        assert prep_reminder._snippet(text), text
+
+
+def test_reminder_tries_again_when_home_assistant_is_down(client, monkeypatch):
+    results = [False, True]
+    monkeypatch.setattr(timer_notify, "enabled", lambda: True)
+    monkeypatch.setattr(timer_notify, "send", lambda title, message, time_sensitive=True: results.pop(0))
+    day = date.today() + timedelta(days=10)
+    plan(client, make_recipe(client, "Ciecierzyca", ["Ciecierzycę namocz na noc."]), day + timedelta(days=1))
+    evening = datetime.combine(day, datetime.min.time()).replace(hour=20)
+    assert prep_reminder.check(evening) is False  # HA nie odpowiedział
+    assert prep_reminder.check(evening.replace(minute=5)) is True  # za 5 minut się udało
+
+
+def test_many_changes_are_sent_by_one_background_worker(client, monkeypatch):
+    settings = plan_sensor.get_settings()
+    monkeypatch.setattr(settings, "ha_url", "http://ha.local:8123")
+    monkeypatch.setattr(settings, "ha_token", "token")
+    started = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def slow_publish():
+        calls.append(1)
+        started.set()
+        release.wait(5)
+
+    monkeypatch.setattr(plan_sensor, "publish", slow_publish)
+    REAL_PUBLISH_IN_BACKGROUND()
+    started.wait(5)
+    for _ in range(10):  # zmiany w trakcie wysyłania - łączą się w jedno kolejne wysłanie
+        REAL_PUBLISH_IN_BACKGROUND()
+    release.set()
+    for _ in range(50):
+        if plan_sensor._worker is None:
+            break
+        time.sleep(0.05)
+    assert plan_sensor._worker is None
+    assert len(calls) == 2

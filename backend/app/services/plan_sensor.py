@@ -108,11 +108,37 @@ def publish() -> None:
     _post(url, token, SENSOR, plan, "planu na dziś")
 
 
+# Jeden wątek w tle wysyła zmiany po kolei: przy szybkim odhaczaniu w sklepie starszy stan
+# nie nadpisze nowszego, a kilka zmian naraz to jedno wysłanie
+_pending = threading.Event()
+_worker_lock = threading.Lock()
+_worker: threading.Thread | None = None
+
+
 def publish_in_background() -> None:
     """Po zmianie planu albo listy zakupów - bez czekania na HA w zapytaniu użytkownika."""
+    global _worker
     if get_settings().home_assistant is None:
         return
-    threading.Thread(target=publish, name="plan-sensor", daemon=True).start()
+    with _worker_lock:
+        _pending.set()
+        if _worker is None:
+            _worker = threading.Thread(target=_drain, name="plan-sensor", daemon=True)
+            _worker.start()
+
+
+def _drain() -> None:
+    global _worker
+    while True:
+        _pending.clear()
+        try:
+            publish()
+        except Exception:
+            log.exception("Plan na dziś i zakupy dla Home Assistant")
+        with _worker_lock:
+            if not _pending.is_set():
+                _worker = None
+                return
 
 
 def _loop() -> None:

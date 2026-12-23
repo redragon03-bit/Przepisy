@@ -226,7 +226,7 @@ export default function RecipesPage({ aiEnabled }: { aiEnabled: boolean }) {
   // Przepis usunięty przed chwilą (można go jeszcze przywrócić "Cofnij") nie pojawia się na liście
   // "Do 30 min" liczymy na telefonie: przepisy bez podanego czasu odpadają
   const visibleRecipes =
-    recipes && recipes.filter((r) => !isHidden(r.id) && (!quick || (r.total_minutes != null && r.total_minutes <= QUICK_MINUTES)));
+    recipes && recipes.filter((r) => !isHidden(r.id) && (!quick || (r.total_minutes != null && r.total_minutes > 0 && r.total_minutes <= QUICK_MINUTES)));
   const shown = visibleRecipes && sorted(visibleRecipes, sort);
   const filtering = Boolean(q || ingredients.length || category || favorites || quick);
   const recent = !filtering && visibleRecipes ? recentRecipeIds().flatMap((id) => visibleRecipes.filter((r) => r.id === id)) : [];

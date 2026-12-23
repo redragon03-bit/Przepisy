@@ -116,8 +116,9 @@ export function panScale(from: number[], to: number[]): number | null {
 // Średnica albo wymiary formy z treści przepisu: "tortownica o średnicy 26 cm", "blacha 20x30 cm"
 export function findPanSize(texts: string[]): number[] {
   for (const text of texts) {
-    const match = text.match(/(?:tortownic|form|blach|brytfan|naczyni)\p{L}*[^.\d]{0,30}?(\d{1,2})(?:\s*[x×]\s*(\d{1,2}))?\s*cm/iu);
-    if (match) return [Number(match[1]), ...(match[2] ? [Number(match[2])] : [])];
+    // Wyraz od początku ("uformuj wałek 4 cm" to nie forma); forma ma co najmniej 10 cm
+    const match = text.match(/(?<!\p{L})(?:tortownic|form|blach|brytfan|naczyni)\p{L}*[^.\d]{0,30}?(\d{2})(?:\s*[x×]\s*(\d{2}))?\s*cm/iu);
+    if (match && Number(match[1]) >= 10) return [Number(match[1]), ...(match[2] ? [Number(match[2])] : [])];
   }
   return [];
 }

@@ -29,7 +29,8 @@ export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Reci
         if (!alive) return;
         const names = usedFromPantry(pantry, recipe.ingredients.map((i) => i.name || i.text));
         setUsed(names);
-        setChosen(new Set(names));
+        // Łyżka mąki czy szczypta cukru nie kończy zapasu - takie zostają odznaczone
+        setChosen(new Set(names.filter((name) => !onlyPinch(name, recipe))));
       })
       .catch(() => undefined); // bez połączenia - bez listy
     return () => {
@@ -54,7 +55,7 @@ export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Reci
       onSaved(saved);
       const remove = used.filter((name) => chosen.has(name));
       if (remove.length) {
-        undoable(`Zapisane! Z „W domu” znika: ${remove.join(", ")}`, () =>
+        undoable(`Zapisane! Z „W domu” znika: ${remove.join(", ")} (Cofnij je zostawi)`, () =>
           api.removeFromPantry(remove).then(forgetPantry, () => toast("Nie udało się usunąć z „W domu”")),
         );
       } else {
@@ -92,4 +93,11 @@ export default function CookedSheet({ recipe, onSaved, onClose }: { recipe: Reci
       </div>
     </Sheet>
   );
+}
+
+// Produkt użyty w przepisie tylko w małej ilości (łyżka, łyżeczka, szczypta, do smaku)
+const PINCH = /łyż|szczypt|odrobin|do smaku|garść|plaster|ząb/i;
+function onlyPinch(name: string, recipe: Recipe): boolean {
+  const lines = recipe.ingredients.filter((i) => usedFromPantry([name], [i.name || i.text]).length);
+  return lines.length > 0 && lines.every((i) => PINCH.test(i.text));
 }

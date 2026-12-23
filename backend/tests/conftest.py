@@ -54,3 +54,11 @@ def no_image_search(monkeypatch):
     monkeypatch.setattr(image_search.web_search, "search_pages", lambda query: [])
     monkeypatch.setattr(image_search.ai, "search_recipe_pages", lambda title, names: [])
     monkeypatch.setattr(image_search, "_openverse", lambda query, limit, page=1: [])
+
+
+@pytest.fixture(autouse=True)
+def no_ha_sensor_threads(monkeypatch):
+    """Zmiany planu i zakupów nie wysyłają czujników do HA w wątku w tle (test woła publish() sam)."""
+    from app.services import plan_sensor
+
+    monkeypatch.setattr(plan_sensor, "publish_in_background", lambda: None)
