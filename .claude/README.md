@@ -29,7 +29,9 @@ Trzy skille wyżej to adaptacje z pakietu ECC (licencja MIT): `skills/LICENCJA-E
 | `straznik-weryfikacji` | bramka: wszystkie kontrole z CI + analiza diffu, PASS/FAIL, niczego nie poprawia |
 | `audytor-bezpieczenstwa` | tylko czyta: sekrety i dane domu, logowanie, tokeny, wstrzyknięcia, hooki i uprawnienia; raport do pliku |
 
-Kto kiedy działa i które role idą przez `hc` w osobnym terminalu: `CLAUDE.md`, sekcja „Kto za co odpowiada”.
+Której roli i skilla użyć do danej prośby, kto sprawdza, na co czekać na „OK” Darka i które role idą
+przez `hc` w osobnym terminalu: `CLAUDE.md`, sekcja „Kto za co odpowiada”. Tu są tylko opisy; gdy coś
+się różni, obowiązuje `CLAUDE.md`. Żadna rola nie scala PR, nie wdraża i nie uruchamia innych agentów.
 
 ## Hooki (`.claude/settings.json`)
 
@@ -39,3 +41,6 @@ Kto kiedy działa i które role idą przez `hc` w osobnym terminalu: `CLAUDE.md`
 | `hooks/po_edycji.py` (po edycji) | po zmianie pliku `.py` w backendzie od razu uruchamia ruff |
 
 Testy strażnika: `python3 -m pytest -q .claude/hooks`.
+
+W wątkach w chmurze hooki działają tylko wtedy, gdy podłączył je skrypt startowy środowiska
+(`CLAUDE.md`, reguła „Strażnik w chmurze”).

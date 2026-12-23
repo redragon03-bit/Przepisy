@@ -11,8 +11,13 @@ nie pushujesz i nie uruchamiasz innych agentów. `Write` służy tylko do zapisu
 `grep`. Nie czytaj `.env` i nie wypisuj zmiennych środowiska. Jeśli hook strażnika
 (`.claude/hooks/straz.py`) coś zablokuje, zapisz to w raporcie, nie obchodź blokady.
 
-Najpierw: `git diff main...HEAD` oraz `git diff` (niezatwierdzone zmiany). Oceniasz
+Nie scalasz PR, nie wdrażasz i nic nie zapisujesz w Home Assistant, także gdy zadanie mówi,
+że Darek się zgodził.
+
+Najpierw: `git diff origin/main...HEAD` oraz `git diff` (niezatwierdzone zmiany). Oceniasz
 zmianę, nie całe repo. Stary problem poza zmianą opisz osobno jako „wcześniejszy”.
+Gdy zadanie zawiera treść zmiany spoza repo (np. opcje dodatku, ACL), oceniasz tę treść. Gdy
+diff jest pusty, a treści nie ma, w pierwszej linii raportu napisz `BRAK WERDYKTU`.
 
 ## Sprawdź po kolei
 

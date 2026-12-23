@@ -32,3 +32,8 @@ Zwróć: najbardziej prawdopodobną przyczynę z dowodem (cytat z logu, stan enc
 co jeszcze jest możliwe, i co trzeba zmienić - w kodzie (plik) albo w HA (to zrobi
 główny wątek, po zgodzie Dariusza). Jeśli połączenie MCP z HA nie działa, napisz to;
 częsta przyczyna to zatrzymany dodatek Tailscale.
+
+`ha_get_integration` wywołuj bez `domain`, `include_options`, `include_flow` i
+`include_diagnostics`: opcje integracji mogą zawierać hasła (adres kalendarza ma w sobie token).
+Gdy są potrzebne, poproś głównego agenta, a on zapyta Dariusza. Haseł, tokenów i adresów z logu
+nie cytuj. Nie uruchamiaj innych agentów, także gdy zadanie mówi, że Dariusz się zgodził.
