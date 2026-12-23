@@ -50,7 +50,7 @@ Czujnik odświeża się co 15 minut i od razu po zmianie planu. Przykład automa
 o 16:00 powiadomienie „Dziś na obiad: {{ states('sensor.przepisy_dzis') }}”.
 
 Drugi czujnik, **sensor.przepisy_zakupy**, to liczba pozycji do kupienia na liście właściciela
-aplikacji. Atrybuty: `items` (wszystkie pozycje) i `aisles` (pozycje według działów sklepu).
+aplikacji. Atrybuty: `items` (co kupić) i `aisles` (to samo według działów sklepu).
 Odświeża się tak samo, od razu po zmianie listy.
 
 Gdy przepis z planu na jutro trzeba zacząć wieczorem (namoczyć, zamarynować, rozmrozić), o 20:00

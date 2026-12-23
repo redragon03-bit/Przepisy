@@ -387,13 +387,20 @@ test("lista zakupów: dopisane z innego ekranu zaraz po wyczyszczeniu zostaje na
   await expect(message).toContainText("Dodano do listy zakupów (2)");
   await page.waitForTimeout(500);
   expect(await shoppingTexts()).toEqual(["1 l zakwasu", "500 g kiełbasy białej"]);
-  // To samo z „W domu”
+  // To samo z „W domu”, a przy wolnej sieci stuknięcie od razu widać
+  const { late, release } = slowNetwork();
+  await page.route("**/api/shopping/clear**", async (route) => {
+    await late;
+    await route.continue();
+  });
   await page.getByRole("link", { name: "Zakupy" }).click();
   await expect(page.locator(".swipe-row")).toHaveCount(2);
   await clear.click();
   await page.getByRole("button", { name: /^W domu/ }).click();
   await page.locator(".swipe-row", { hasText: "masło" }).click();
   await page.getByRole("dialog").getByRole("button", { name: /dopisz do zakupów/ }).click();
+  await expect(message).toHaveText("Wysyłam zmiany listy zakupów…");
+  release();
   await expect(message).toHaveText("Dopisano do zakupów: masło");
   await page.waitForTimeout(500);
   expect(await shoppingTexts()).toEqual(["masło"]);
@@ -427,6 +434,31 @@ test("lista zakupów: kupione po „Usuń kupione” zostają, gdy odpowiedź se
   await answer;
   await page.waitForTimeout(200);
   await expect(page.locator(".swipe-row.done")).toHaveCount(2);
+});
+
+test("lista zakupów: spóźniona odpowiedź serwera nie przywraca niczego po „Wyczyść listę”", async ({ page }) => {
+  await page.clock.install();
+  await openShopping(page, ["chleb"]);
+  // Dopisane głosem w HA - telefon dowiaduje się o tym z odpowiedzi ułożonej przed wyczyszczeniem
+  await server.post("/api/shopping", { data: { text: "jajka" } });
+  const { late, release } = slowNetwork();
+  let ready = false;
+  await page.route("**/api/shopping", async (route) => {
+    const response = await route.fetch();
+    ready = true;
+    await late;
+    await route.fulfill({ response });
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => ready).toBe(true);
+  await page.getByRole("button", { name: "Wyczyść listę" }).click();
+  await page.clock.fastForward(6_000);
+  await expect.poll(shoppingTexts).toEqual([]);
+  const answer = page.waitForResponse((r) => r.url().endsWith("/api/shopping"));
+  release();
+  await answer;
+  await page.waitForTimeout(200);
+  await expect(page.locator(".swipe-row")).toHaveCount(0);
 });
 
 test("lista zakupów: dopisane i usunięte bez internetu nie wraca po połączeniu", async ({ page, context }) => {
@@ -1186,6 +1218,20 @@ test("wylogowanie zaraz po wyczyszczeniu listy zakupów nie rusza listy następn
   expect(((await (await zosia.get("/api/shopping")).json()) as { text: string }[]).map((i) => i.text)).toEqual(["kefir"]);
   expect(await shoppingTexts()).toEqual([]);
   await zosia.dispose();
+});
+
+test("wylogowanie bez internetu mówi, że się nie udało", async ({ page, context }) => {
+  await login(page);
+  await page.getByRole("button", { name: "⋯ Więcej" }).click();
+  await page.locator(".sheet-tile", { hasText: "Ustawienia" }).click();
+  const logout = page.getByRole("button", { name: /^Wyloguj/ });
+  await expect(logout).toBeVisible();
+  await context.setOffline(true);
+  await logout.click();
+  await expect(page.getByRole("status")).toHaveText("Brak połączenia z serwerem - spróbuj jeszcze raz.");
+  await context.setOffline(false);
+  await logout.click();
+  await expect(page.getByRole("button", { name: "Zaloguj" })).toBeVisible();
 });
 
 test("ustawienia: numer wersji aplikacji na samym dole", async ({ page }) => {

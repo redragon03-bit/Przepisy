@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { api, ApiError, ShoppingItem } from "../api";
-import { commitNow } from "./toast";
+import { commitNow, toast } from "./toast";
 
 // Lista zakupów działa też bez internetu (sklep bez zasięgu):
 // - ostatnią listę trzymamy w pamięci telefonu i pokazujemy od razu,
@@ -73,7 +73,7 @@ const made: Change[] = [];
 // Zmiana od razu na liście i w kolejce do wysłania (sendChanges)
 export function makeChange(change: Change) {
   if (change.op === "clear") {
-    // Nałożone jeszcze raz na świeżą listę zabiera tylko te pozycje, a nie kupione już po wyczyszczeniu
+    // "Usuń kupione" nałożone jeszcze raz na świeżą listę zabiera tylko te pozycje, a nie kupione później
     const { onlyChecked } = change;
     change = { ...change, ids: (items ?? []).filter((i) => i.checked || !onlyChecked).map((i) => i.id) };
   }
@@ -95,6 +95,8 @@ export async function loadItems(ask: () => Promise<ShoppingItem[]>) {
 // "Cofnij". Inaczej "Wyczyść listę" zabrałoby to, co dopisane po niej.
 export async function afterChanges<T>(ask: () => Promise<T>): Promise<T> {
   commitNow();
+  // Przy wolnej sieci to potrwa, a bez komunikatu stuknięcie wygląda na nieudane
+  if (pendingChanges().length) toast("Wysyłam zmiany listy zakupów…");
   if (!(await sendChanges())) throw new ApiError(0, "Brak połączenia z serwerem - spróbuj jeszcze raz.");
   return ask();
 }
@@ -163,6 +165,6 @@ function applyChange(list: ShoppingItem[], change: Change): ShoppingItem[] {
     case "delete":
       return list.filter((i) => (mergedIds.has(change.id) ? i.id !== change.id : !isItem(i, change.id)));
     case "clear":
-      return list.filter((i) => !change.ids?.some((id) => isItem(i, id)));
+      return change.onlyChecked ? list.filter((i) => !change.ids?.some((id) => isItem(i, id))) : [];
   }
 }

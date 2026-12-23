@@ -55,11 +55,20 @@ export default function PlanSuggestSheet({ days, onSaved, onClose }: {
   const save = async (withShopping: boolean) => {
     if (!suggestion) return;
     setSaving(true);
-    const saved = await run(async () => {
+    const savePlan = async () => {
       for (const d of suggestion.days) await api.addToPlan(d.day, d.recipe.id);
-      if (!withShopping) return "Plan zapisany.";
+    };
+    const saved = await run(async () => {
+      if (!withShopping) {
+        await savePlan();
+        return "Plan zapisany.";
+      }
       const sorted = suggestion.days.map((d) => d.day).sort();
-      return shoppingMessage(await afterChanges(() => api.addPlanToShopping(sorted[0], sorted[sorted.length - 1])));
+      const result = await afterChanges(async () => {
+        await savePlan();
+        return api.addPlanToShopping(sorted[0], sorted[sorted.length - 1]);
+      });
+      return shoppingMessage(result);
     });
     setSaving(false);
     if (saved) {

@@ -53,7 +53,7 @@ function open(text: string, ms: number, undo?: () => void) {
   timer = setTimeout(close, ms);
 }
 
-function toast(text: string) {
+export function toast(text: string) {
   open(text, SHOW_MS);
 }
 

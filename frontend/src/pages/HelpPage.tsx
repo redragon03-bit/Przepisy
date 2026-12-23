@@ -115,7 +115,7 @@ const SECTIONS: { icon: string; title: string; items: string[] }[] = [
     title: "Home Assistant",
     items: [
       "Lista zakupów w HA, czujniki „Dziś na obiad” i „Do kupienia”, powiadomienia z minutników i plan posiłków w kalendarzu HA.",
-      "O 20:00 przyjdzie przypomnienie, gdy przepis z planu na jutro trzeba zacząć wieczorem (wyłącznik: Ustawienia → Informacje).",
+      "O 20:00 właściciel aplikacji dostaje przypomnienie, gdy przepis z planu na jutro trzeba zacząć wieczorem (wyłącznik: Ustawienia → Informacje).",
     ],
   },
   {
