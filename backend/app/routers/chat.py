@@ -2,7 +2,7 @@
 
 AI widzi listę zapisanych przepisów i spiżarnię, a gdy pytasz o promocje - produkty z gazetek. Poleca przepisy z bazy,
 a gdy nic nie pasuje - wymyśla nowy, który można zapisać jednym przyciskiem.
-Rozmowy nie zapisujemy w bazie - frontend odsyła całą historię przy każdej wiadomości.
+Rozmowy nie zapisujemy w bazie - frontend przy każdej wiadomości odsyła jej historię (ostatnie 40 wiadomości).
 """
 
 import json

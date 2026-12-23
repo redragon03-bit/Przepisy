@@ -26,7 +26,6 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from bs4 import BeautifulSoup
-from PIL import Image
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -34,7 +33,7 @@ from ..database import SessionLocal, fold
 from ..models import PromoLeaflet, PromoPage, Promotion
 from . import ai
 from .fetcher import FetchError, fetch_html, fetch_image, fetch_json
-from .images import image_for_ai
+from .images import image_for_ai, open_image
 
 log = logging.getLogger(__name__)
 
@@ -414,7 +413,7 @@ def crop_product(jpeg: bytes, box: list[int]) -> str:
     if bottom - top < 20 or right - left < 20:  # za mały prostokąt - pewnie pomyłka AI
         return ""
     try:
-        page = Image.open(io.BytesIO(jpeg))
+        page = open_image(io.BytesIO(jpeg))
         width, height = page.size
         crop = page.crop((left * width // 1000, top * height // 1000, right * width // 1000,
                           bottom * height // 1000)).convert("RGB")
@@ -585,7 +584,7 @@ def read_pages(limit: int = PAGES_PER_NIGHT) -> int:
                 status.progress = f"{leaflet.store}: strona {number} ({read + 1}/{len(order)})"
                 try:
                     jpeg = image_for_ai(fetch_image(url))
-                except (FetchError, OSError) as exc:
+                except Exception as exc:  # nie tylko OSError: zepsuty AVIF to RuntimeError. Pomijamy samą tę stronę
                     log.warning("Strona %s gazetki %s: %s", number, leaflet.title, exc)
                     leaflet.pages.append(PromoPage(number=number, status="failed"))
                     db.commit()

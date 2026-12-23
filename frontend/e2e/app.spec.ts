@@ -1854,3 +1854,118 @@ test("kalendarz: „zmień adres” daje nowy adres, a stary przestaje działać
   expect((await server.get(before)).status()).toBe(404);
   expect((await server.get(after)).status()).toBe(200);
 });
+
+test("tryb gotowania: panel „Jak wyszło?” jest nad ekranem gotowania i minutnikiem", async ({ page }) => {
+  const { id } = await addRecipe("Placki z marchewki", ["500 g marchewki"], ["Smaż placki 3 min."]);
+  await login(page);
+  await page.goto(`/przepis/${id}/gotuj`);
+  await page.getByRole("button", { name: "Zaczynamy ›" }).click();
+  await page.getByRole("button", { name: "⏱ Minutnik 3 min" }).click();
+  await expect(page.locator(".timers")).toBeVisible();
+  const done = page.getByRole("button", { name: "✅ Ugotowane" });
+  await done.click();
+  const sheet = page.getByRole("dialog", { name: "Jak wyszło?" });
+  // click() pada, gdy coś zasłania przycisk (trial = samo sprawdzenie); pasek minutnika byłby na wysokości zdjęcia
+  await sheet.getByRole("button", { name: "📷 Dodaj zdjęcie" }).click({ trial: true });
+  // Stuknięcie obok panelu tylko go zamyka - zostajemy na tym samym kroku
+  await page.touchscreen.tap(195, 40);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText("Krok 1 z 1")).toBeVisible();
+  await done.click();
+  await sheet.locator(".stars button").nth(4).click();
+  await sheet.getByPlaceholder("Notatka na następny raz").fill("więcej masła");
+  // W trybie gotowania nie ma paska zakładek, więc panel sięga do dołu ekranu
+  const box = (await sheet.boundingBox())!;
+  expect(Math.round(box.y + box.height)).toBe(await page.evaluate(() => window.innerHeight));
+  await sheet.getByRole("button", { name: "✅ Zapisz" }).click();
+  await expect(page.getByRole("status")).toContainText("Smacznego");
+  await expect(page.locator(".cooking")).toHaveCount(0);
+  // Najnowszy wpis w dzienniku
+  const { cook_log } = (await (await server.get(`/api/recipes/${id}`)).json()) as { cook_log: object[] };
+  expect(cook_log[0]).toMatchObject({ rating: 5, note: "więcej masła" });
+  await page.getByRole("button", { name: "Zamknij minutnik" }).click();
+});
+
+test("tryb gotowania: podwójne stuknięcie „Ugotowane” nie zapisuje pustego wpisu", async ({ page }) => {
+  const { id } = await addRecipe("Placki z marchewki", ["500 g marchewki"], ["Smaż placki 3 min."]);
+  let saves = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/cooked")) saves++;
+  });
+  await login(page);
+  await page.goto(`/przepis/${id}/gotuj`);
+  await page.getByRole("button", { name: "Zaczynamy ›" }).click();
+  const box = (await page.getByRole("button", { name: "✅ Ugotowane" }).boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(250);
+  await page.touchscreen.tap(x, y);
+  // Panel jest otwarty, a jego „Zapisz” leży dokładnie w tym miejscu - i zaczyna działać dopiero po chwili
+  const save = page.getByRole("button", { name: "✅ Zapisz" });
+  await save.click({ trial: true });
+  const at = (await save.boundingBox())!;
+  expect(y).toBeGreaterThan(at.y);
+  expect(y).toBeLessThan(at.y + at.height);
+  expect(saves).toBe(0);
+  await page.touchscreen.tap(x, y);
+  await expect(page.getByRole("status")).toContainText("Smacznego");
+  expect(saves).toBe(1);
+});
+
+// Czat z włączonym na niby AI i zapisaną rozmową: 20 pytań i 20 odpowiedzi
+async function openLongChat(page: Page) {
+  await page.route("**/api/auth/status", async (route) => {
+    const response = await route.fetch();
+    route.fulfill({ response, json: { ...(await response.json()), ai_enabled: true } });
+  });
+  await login(page);
+  await page.evaluate(() => {
+    const talk = Array.from({ length: 20 }, (_, i) => [
+      { role: "user", text: `Pytanie ${i + 1}` },
+      { role: "assistant", text: `Odpowiedź ${i + 1}` },
+    ]);
+    localStorage.setItem("chat-messages", JSON.stringify(talk.flat()));
+  });
+  await page.goto("/czat");
+  await expect(page.getByText("Odpowiedź 20")).toBeVisible();
+}
+
+test("czat: 21. pytanie w tej samej rozmowie też dostaje odpowiedź", async ({ page }) => {
+  await openLongChat(page);
+  let sent: { text: string }[] = [];
+  await page.route("**/api/chat", async (route) => {
+    // Prawdziwy serwer sprawdza rozmowę: za długą odrzuca (422), inaczej mówi tylko, że nie ma klucza AI (502)
+    const response = await route.fetch();
+    if (response.status() !== 502) return route.fulfill({ response });
+    sent = route.request().postDataJSON().messages;
+    return route.fulfill({ json: { text: "Placki z cukinii", new_recipe: null, recipes: [] } });
+  });
+  await page.getByLabel("Wiadomość").fill("Pytanie 21");
+  await page.getByRole("button", { name: "Wyślij" }).click();
+  await expect(page.getByText("Placki z cukinii")).toBeVisible();
+  // Do AI idzie koniec rozmowy, a na ekranie zostaje cała
+  expect(sent.at(-1)!.text).toBe("Pytanie 21");
+  expect(sent.at(-2)!.text).toBe("Odpowiedź 20");
+  await expect(page.locator(".bubble")).toHaveCount(42);
+  await expect(page.locator(".bubble").first()).toHaveText("Pytanie 1");
+});
+
+test("czat: z otwartą klawiaturą koniec rozmowy i błąd widać nad polem wpisywania", async ({ page }) => {
+  await openLongChat(page);
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 502, json: { detail: "AI jest zajęte" } }));
+  // Ile px nad polem wpisywania kończy się element (ujemne = schowany pod polem)
+  const above = (selector: string) =>
+    page.evaluate((s) => {
+      const bottom = [...document.querySelectorAll(s)].at(-1)?.getBoundingClientRect().bottom ?? Infinity;
+      return document.querySelector(".chat-input")!.getBoundingClientRect().top - bottom;
+    }, selector);
+  await page.getByLabel("Wiadomość").tap();
+  await expect(page.locator("html")).toHaveClass(/kb-open/);
+  await expect.poll(() => above(".bubble")).toBeGreaterThanOrEqual(0);
+  // Pytanie wysłane od razu, gdy klawiatura jeszcze się wysuwa
+  await page.getByLabel("Wiadomość").fill("Pytanie 21");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".chat .error")).toContainText("AI jest zajęte");
+  await expect.poll(() => above(".chat .error")).toBeGreaterThanOrEqual(0);
+});

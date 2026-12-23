@@ -8,6 +8,8 @@ import { api, ChatMessage } from "../api";
 const STORAGE_KEY = "chat-messages";
 // Serwer odpowiada najpóźniej po ok. 50 s; dłużej nie czekamy, żeby "Myślę…" nie wisiało w nieskończoność
 const TIMEOUT_MS = 60_000;
+// Dłuższej rozmowy serwer nie przyjmuje (ChatIn w backend/app/schemas.py). Wysyłamy sam koniec, na ekranie zostaje cała
+const MAX_SENT = 40;
 
 export interface ChatState {
   messages: ChatMessage[];
@@ -68,7 +70,7 @@ export async function askChat(history: ChatMessage[]) {
   }, TIMEOUT_MS);
   set({ error: "", thinking: true });
   try {
-    const reply = await api.chat(history, controller.signal);
+    const reply = await api.chat(history.slice(-MAX_SENT), controller.signal);
     if (pending === controller) {
       set({ messages: [...history, { role: "assistant", text: reply.text, recipe: reply.new_recipe, recipes: reply.recipes }] });
     }
