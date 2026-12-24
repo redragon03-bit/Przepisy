@@ -113,7 +113,7 @@ class Settings(BaseSettings):
     # Własna kolejność AI, po przecinku, np. "gemini,grok,mistral". AI spoza listy (z kluczem)
     # pytamy na końcu, w kolejności domyślnej. Puste = kolejność domyślna (AI_ORDER).
     ai_order: str = ""
-    # Mistral - darmowy plan "Experiment" z https://console.mistral.ai
+    # Mistral - https://console.mistral.ai (płatny za użycie; darmowe konto nie obejmuje już API)
     mistral_api_key: str = ""
     mistral_model: str = DEFAULT_MISTRAL_MODEL
     # Wysyłanie listy zakupów do Home Assistant (lista "Do zrobienia").

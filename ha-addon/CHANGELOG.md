@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.33.3
+
+- Promocje: gdy Biedronka wydaje tę samą gazetkę w dwóch wersjach (zwykłej i „Z ladą tradycyjną”), aplikacja czyta w nocy strony tylko zwykłej. Zostaje więcej miejsca na inne sklepy.
+
 ## 0.33.2
 
 - Zakupy: odhaczanie, zmiana nazwy i usuwanie działają także wtedy, gdy właśnie importuje się przepis ze zdjęciami albo Home Assistant odpowiada wolno. „Cukierki” nie wpisują już do „W domu” cukru, a „oliwki” oliwy.

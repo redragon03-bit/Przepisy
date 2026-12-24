@@ -611,12 +611,27 @@ def _page_images(leaflet: PromoLeaflet, want: int) -> list[str]:
     return images
 
 
+# "Od wtorku, Z ladą tradycyjną" - ta sama gazetka co "Od wtorku", tylko dla sklepów z ladą
+_COUNTER = re.compile(r"\W+z lada tradycyjna\b.*")
+
+
+def _without_twins(leaflets: list[PromoLeaflet]) -> list[PromoLeaflet]:
+    """Pomija wersję "z ladą", gdy jest też zwykła z tymi samymi datami - nie czytamy dwa razy tych samych stron."""
+    def key(leaflet: PromoLeaflet, name: str) -> tuple:
+        return leaflet.store, name, leaflet.valid_from, leaflet.valid_to
+
+    names = {lf.url: fold(leaflet_name(lf.title)) for lf in leaflets}
+    plain = {key(lf, names[lf.url]) for lf in leaflets if not _COUNTER.search(names[lf.url])}
+    return [lf for lf in leaflets
+            if not _COUNTER.search(names[lf.url]) or key(lf, _COUNTER.sub("", names[lf.url])) not in plain]
+
+
 def _main_leaflets(db: Session, today: date) -> list[list[PromoLeaflet]]:
     """Główne gazetki tygodnia z Blixa, pogrupowane na sieci (Lidl ma ceny w tekście)."""
     rows = [lf for lf in db.query(PromoLeaflet).filter_by(status="done")
             if "blix.pl" in lf.url and not expired(lf, today) and is_main(lf.title)]
     stores: dict[str, list[PromoLeaflet]] = {}
-    for row in sorted(rows, key=lambda lf: lf.valid_from or today):
+    for row in sorted(_without_twins(rows), key=lambda lf: lf.valid_from or today):
         stores.setdefault(row.store, []).append(row)
     return list(stores.values())
 
