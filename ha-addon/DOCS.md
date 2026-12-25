@@ -19,7 +19,7 @@
 - **xai_model** - model Grok. Domyślny `grok-4-1-fast-non-reasoning`. Gdy xAI wycofa ustawiony model, aplikacja sama wybierze aktualny szybki model Grok.
 - **groq_api_key** - darmowy klucz z https://console.groq.com (logowanie kontem Google, bez karty) → API Keys.
 - **groq_model** - model Groq. Domyślny `openai/gpt-oss-120b`. Gdy Groq wycofa ustawiony model, aplikacja sama użyje domyślnego. Zdjęcia, także paragonów (najwyżej 3 naraz), czyta osobny model Groq, którego się nie ustawia.
-- **mistral_api_key** - darmowy klucz z https://console.mistral.ai (plan „Experiment”, weryfikacja numerem telefonu) → API Keys.
+- **mistral_api_key** - klucz z https://console.mistral.ai → API Keys (płatny za użycie; darmowe konto nie obejmuje już API).
 - **mistral_model** - model Mistral. Domyślny `mistral-small-latest`.
 - **anthropic_api_key** - klucz z https://console.anthropic.com (płatny za użycie).
 - **claude_model** - model Claude. Domyślny `claude-sonnet-5-5`; tańszy: `claude-haiku-5-5`, najdokładniejszy (i najdroższy): `claude-opus-5-5`.
