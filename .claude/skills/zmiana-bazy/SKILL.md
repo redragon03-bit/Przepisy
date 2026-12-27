@@ -46,3 +46,5 @@ python .claude/skills/zmiana-bazy/scripts/sprawdz_baze.py c2ec115    # albo z in
 Skrypt tworzy starym kodem bazę w folderze tymczasowym, z jednym wierszem w każdej tabeli, otwiera ją dwa razy nowym kodem i wypisuje brakujące kolumny, indeksy i ograniczenia unikalności. Kod wyjścia 1 oznacza, że aktualizacja zepsułaby bazę. Nie dotyka `backend/data`. Nie sprawdza przeliczania istniejących danych: na to napisz test w `backend/tests` ze starym wierszem.
 
 W opisie PR napisz, co zmienia się w bazie i czy poprzednia wersja dodatku otworzy ją po cofnięciu.
+
+Skrypt uruchamia kod z bieżącej gałęzi. Nie uruchamiaj go na nieprzejrzanej gałęzi z cudzego PR.
