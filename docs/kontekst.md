@@ -19,6 +19,18 @@ Backend jest podzielony na warstwy (`routers/`, `services/`), frontend na `pages
 | Konta, statystyki, kopie | `auth.py`, `routers/auth.py`, `stats.py`, `backup.py`; `services/usage.py`, `backup.py` | `SettingsPage`, `AccountsSection`, `StatsSheet`, `BackupSection` | `User`, `AppSetting`, `UsageActivity`, `UsageCount`, `AiUsage` |
 | Minutniki | `routers/timers.py`; `services/timer_notify.py` | `lib/useTimers.tsx`, `TimersBar` | `ActiveTimer` |
 
+## Zasady z ADR
+
+Skrót, powody i status są w `docs/adr/`. Nowy albo zmieniony zapis zmienia też tę listę.
+
+- **ADR-001:** jeden kontener i jeden proces; prace w tle to wątki.
+- **ADR-002:** AI tylko przez `services/ai`; gdy użytkownik czeka, w `time_limit(CHAT_SECONDS)`.
+- **ADR-003:** dane osoby przez `owned(...)`, spiżarnia i oceny przez `services/kitchen.py`.
+- **ADR-004:** nowa kolumna w `models.py` i w `ADDED_COLUMNS` (skill `zmiana-bazy`).
+- **ADR-005:** dopasowanie, porcje i promocje zmieniasz w Pythonie i TypeScripcie, zaczynając od `testdata/wspolne-przypadki.json`.
+- **ADR-006:** żadnych adresów, tokenów ani danych domu w plikach, commitach i PR.
+- **ADR-007:** gdy skill z repo i z paczki robią to samo, wygrywa ten z repo.
+
 ## Czego użyć, zanim napiszesz nowe
 
 | Potrzeba | Jest w |
@@ -46,11 +58,11 @@ Startują w `main.py` (`lifespan`): kopia co tydzień, czujniki planu i zakupów
 
 ## Miejsca, które psują się najczęściej
 
-Tematy, które w `ha-addon/CHANGELOG.md` wracają w kolejnych wydaniach (0.18–0.33):
+Tematy, które wracają w `ha-addon/CHANGELOG.md` (wydania 0.9.0–0.33.3):
 
 - dopasowanie nazw produktów: `similar.ts`, `matching.py`, `ingredients.py`; zasada w ADR-005,
 - zakupy offline i kolejka zmian: `ShoppingPage.tsx`, `offlineShopping.ts`, `routers/shopping.py`,
-- tytuły i daty gazetek: `services/promotions.py`.
+- czytanie gazetek i wybór, które czytać: `services/promotions.py`.
 
 ## Sprawdzanie i działania na żywo
 
