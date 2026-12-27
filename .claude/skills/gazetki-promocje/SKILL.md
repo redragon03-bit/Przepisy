@@ -31,11 +31,11 @@ Zacznij od logu dodatku (skill `diagnoza-ha`) i prawdziwego tytułu gazetki. Dat
 
 ## Zasady
 
-- **`PARSER_VERSION`** podbijaj tylko wtedy, gdy stare gazetki trzeba przeczytać ponownie. To zużywa limit AI na wszystkie aktualne gazetki. Gdy wystarczy poprawić zapisane wiersze, zrób to jak `_fill_dates()`.
+- **`PARSER_VERSION`** podbijaj tylko wtedy, gdy stare gazetki trzeba przeczytać ponownie. To zużywa limit AI na wszystkie aktualne gazetki i kasuje ich zdjęcia oraz ceny z nocnego czytania. Same nie wrócą, bo strony zostają oznaczone jako przeczytane: razem z podbiciem wyczyść `leaflet.pages`. Gdy wystarczy poprawić zapisane wiersze, zrób to jak `_fill_dates()`.
 - Przeczytana gazetka zostaje w bazie 30 dni po terminie, bez promocji. Bez tego wpisu byłaby pobierana od nowa.
 - Limit Gemini jest wspólny z czatem i importem. Większe `PAGES_PER_NIGHT` albo częstsze sprawdzanie uzgodnij z Darkiem.
 - Pobieramy na prywatny użytek, rzadko i tylko przez `services/fetcher.py`. Nie omijaj blokad stron.
-- `refresh()` i `read_pages()` mają wspólną blokadę; błąd jednej gazetki nie może zatrzymać pozostałych.
+- `refresh()` i `read_pages()` mają wspólną blokadę; błąd pobrania albo zepsuty obrazek jednej gazetki nie zatrzymuje pozostałych. `AiError` celowo kończy pracę, bo zwykle oznacza wyczerpany limit.
 
 ## Sprawdzenie
 

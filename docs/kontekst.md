@@ -46,7 +46,7 @@ Startują w `main.py` (`lifespan`): kopia co tydzień, czujniki planu i zakupów
 
 ## Miejsca, które psują się najczęściej
 
-Z historii zmian (trzy miesiące do 27.12.2026):
+Tematy, które w `ha-addon/CHANGELOG.md` wracają w kolejnych wydaniach (0.18–0.33):
 
 - dopasowanie nazw produktów: `similar.ts`, `matching.py`, `ingredients.py`; zasada w ADR-005,
 - zakupy offline i kolejka zmian: `ShoppingPage.tsx`, `offlineShopping.ts`, `routers/shopping.py`,

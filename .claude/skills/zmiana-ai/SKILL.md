@@ -19,7 +19,7 @@ Polecenia, schematy i funkcje są w `backend/app/services/ai/__init__.py`. Jedna
 | Kto czeka | Jak |
 |---|---|
 | Osoba patrzy na ekran | `with time_limit(CHAT_SECONDS):`, razem 50 s, na dostawcę 20 s; Safari zrywa po ok. 60 s |
-| Praca w tle (import, paragon, plan) | bez `time_limit`; dostawca ma 180 s. Wynik do odebrania przez `JobResults` |
+| Praca w tle | bez `time_limit`; dostawca ma 180 s. Stan: import w tabeli `ImportJob`, plan i pomysły z promocji w `JobResults`, paragon w `_scans` (`services/receipts.py`). Nowe: `JobResults` |
 | Dużo zapytań w tle (gazetki) | dodatkowo `with bulk():`, czyli lżejszy model z wyższym darmowym limitem |
 
 5. `_ask_provider(content, PROMPT, Schemat)`. Nie wołaj dostawcy wprost, bo stracisz kolejkę zapasową.
@@ -34,7 +34,7 @@ Polecenia, schematy i funkcje są w `backend/app/services/ai/__init__.py`. Jedna
 
 ## Model albo dostawca
 
-Aktualne nazwy i limity sprawdź w dokumentacji dostawcy, nie z pamięci. Wartość domyślna jest w czterech miejscach: `config.py`, `ha-addon/config.yaml`, `ha-addon/DOCS.md`, `README.md`. Zapisana u Darka opcja dodatku wygrywa z nową wartością domyślną, więc napisz mu, co ma zmienić w opcjach. Nowa opcja dodatku wymaga jego „OK” i wpisu w `HA_OPTION_TO_ENV`.
+Aktualne nazwy i limity sprawdź w dokumentacji dostawcy, nie z pamięci. Wartość domyślna jest w kilku plikach (`config.py`, `ha-addon/`, `README.md`, `.env.example`), więc znajdź wszystkie: `git grep <stary-model>`. Zapisana u Darka opcja dodatku wygrywa z nową wartością domyślną, więc napisz mu, co ma zmienić w opcjach. Nowa opcja dodatku wymaga jego „OK” i wpisu w `HA_OPTION_TO_ENV`.
 
 ## Sprawdzenie
 

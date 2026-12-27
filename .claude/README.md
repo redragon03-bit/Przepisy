@@ -48,8 +48,8 @@ Testy strażnika: `python3 -m pytest -q .claude/hooks`.
 W wątkach w chmurze hooki działają tylko wtedy, gdy podłączył je skrypt startowy środowiska
 (`CLAUDE.md`, reguła „Strażnik w chmurze”).
 
-## Reguły, kontekst i ADR
+## Kontekst i ADR
 
-`rules/backend.md` wczytuje się samo przy pracy z backendem i wspólną logiką. Mapa projektu:
+Mapa projektu:
 `docs/kontekst.md`. Decyzje i ich powody: `docs/adr/index.md`. Ogólne paczki AI kit przychodzą z
 konta claude.ai (`docs/adr/ADR-007-paczki-ai-kit-z-konta.md`).

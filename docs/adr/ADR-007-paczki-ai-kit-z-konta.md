@@ -27,4 +27,5 @@ Gdy skill albo rola z repo i z paczki robią to samo, wygrywa ta z repo.
 
 - Good: jedna aktualizacja działa we wszystkich projektach.
 - Bad: konto ładuje też paczki innych projektów (gry, .NET), co kosztuje trochę kontekstu w każdej sesji.
+- Bad: paczki zmieniają się poza recenzją tego repo. Żadna nie daje zgody na push, scalenie ani zapis w HA.
 - Bad: sesja na innym koncie nie ma paczek; zasady z repo muszą wystarczyć same.

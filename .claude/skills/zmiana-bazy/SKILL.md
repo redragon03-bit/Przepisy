@@ -13,7 +13,8 @@ Baza Darka jest jedna i prawdziwa, a `init_db()` zmienia ją sam przy starcie no
 |---|---|---|
 | Nowa tabela | klasa | nic, `create_all` ją utworzy |
 | Nowa kolumna w istniejącej tabeli | pole | wpis w `ADDED_COLUMNS` |
-| Nowy indeks lub `unique` w istniejącej tabeli | pole | osobne `CREATE INDEX IF NOT EXISTS` w `init_db`; `create_all` pomija istniejące tabele |
+| Nowy indeks w istniejącej tabeli | pole | `CREATE INDEX IF NOT EXISTS` w `init_db`; `create_all` pomija istniejące tabele |
+| Nowe `unique` w istniejącej tabeli | pole | `CREATE UNIQUE INDEX IF NOT EXISTS` w `init_db`; padnie, gdy w bazie są już powtórzenia, więc najpierw je połącz |
 | Zmiana typu, usunięcie, podział tabeli | nie rób | zatrzymaj się i zapytaj Darka: to nowy ADR |
 
 Ograniczenia `ALTER TABLE ADD COLUMN` w SQLite:
@@ -39,9 +40,9 @@ Przy polu z wartością domyślną podaj w modelu także `server_default`, taki 
 ```bash
 git fetch origin main
 python .claude/skills/zmiana-bazy/scripts/sprawdz_baze.py            # porównuje z origin/main
-python .claude/skills/zmiana-bazy/scripts/sprawdz_baze.py c2ec115    # albo z innym commitem
+python .claude/skills/zmiana-bazy/scripts/sprawdz_baze.py c2ec115    # albo z innym scalonym commitem
 ```
 
-Skrypt tworzy pustą bazę starym kodem w folderze tymczasowym, otwiera ją dwa razy nowym i wypisuje brakujące kolumny oraz indeksy. Kod wyjścia 1 oznacza, że aktualizacja zepsułaby bazę. Nie dotyka `backend/data`. Nie sprawdza przeliczania istniejących danych: na to napisz test w `backend/tests` ze starym wierszem.
+Skrypt tworzy starym kodem bazę w folderze tymczasowym, z jednym wierszem w każdej tabeli, otwiera ją dwa razy nowym kodem i wypisuje brakujące kolumny, indeksy i ograniczenia unikalności. Kod wyjścia 1 oznacza, że aktualizacja zepsułaby bazę. Nie dotyka `backend/data`. Nie sprawdza przeliczania istniejących danych: na to napisz test w `backend/tests` ze starym wierszem.
 
 W opisie PR napisz, co zmienia się w bazie i czy poprzednia wersja dodatku otworzy ją po cofnięciu.

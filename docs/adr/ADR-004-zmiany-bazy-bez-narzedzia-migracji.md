@@ -25,5 +25,5 @@ Nowa kolumna w istniejącej tabeli trafia do `models.py` i do `ADDED_COLUMNS`, z
 ## Consequences
 
 - Good: poprzednia wersja dodatku otwiera nowszą bazę, bo nadmiarowe kolumny jej nie przeszkadzają.
-- Bad: testy startują z pustej bazy, więc nie wykryją brakującego wpisu. Sprawdza to skrypt ze skilla `zmiana-bazy`.
+- Bad: testy startują z pustej bazy, więc nie wykryją brakującego wpisu ani złej definicji kolumny. Sprawdza to skrypt ze skilla `zmiana-bazy`.
 - Bad: nieużywane kolumny zostają na zawsze.
