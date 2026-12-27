@@ -14,6 +14,9 @@ Claude Code wczytuje je automatycznie, gdy pracuje w tym repozytorium.
 | `zespol-ui` | orkiestrator: poprawki UI przez zespół agentów, od zgłoszenia do PR; scalenie i aktualizacja w HA po zgodzie Darka |
 | `testy-pytest` | jak pisać testy backendu: fixture `client`, podmiana AI i internetu, parametryzacja, przypadki brzegowe (z ECC, MIT) |
 | `przeglad-bezpieczenstwa` | lista kontrolna bezpieczeństwa zmiany przed PR i wydaniem: publiczne repo, logowanie, `owned()`, SSRF, pliki, XSS, zależności (z ECC, MIT) |
+| `zmiana-bazy` | nowa kolumna, tabela albo indeks; skrypt sprawdza aktualizację bazy z poprzedniej wersji |
+| `zmiana-ai` | polecenia, format odpowiedzi, dostawcy, limity czasu i statystyki AI |
+| `gazetki-promocje` | czytanie gazetek, daty, ceny, zdjęcia i dopasowanie promocji |
 | `skan-konfiguracji-agentow` | ręczny skan `.claude/`, hooków, ról i zasad jak AgentShield z ECC, bez instalowania; ocena A–F |
 
 Trzy skille wyżej to adaptacje z pakietu ECC (licencja MIT): `skills/LICENCJA-ECC.md`.
@@ -44,3 +47,9 @@ Testy strażnika: `python3 -m pytest -q .claude/hooks`.
 
 W wątkach w chmurze hooki działają tylko wtedy, gdy podłączył je skrypt startowy środowiska
 (`CLAUDE.md`, reguła „Strażnik w chmurze”).
+
+## Kontekst i ADR
+
+Mapa projektu:
+`docs/kontekst.md`. Decyzje i ich powody: `docs/adr/index.md`. Ogólne paczki AI kit przychodzą z
+konta claude.ai (`docs/adr/ADR-007-paczki-ai-kit-z-konta.md`).
