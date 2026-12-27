@@ -3,6 +3,24 @@
 **Zanim zaczniesz jakąkolwiek prośbę Darka, znajdź jej wiersz w tabeli „Kto za co odpowiada”**
 (na końcu tego pliku): mówi, której roli i skilla użyć, kto sprawdza i na co czekasz.
 
+## Kontekst, ADR i paczki AI kit
+
+- Mapa obszarów, gotowych części i granic: `docs/kontekst.md`. Przeczytaj, gdy zmiana dotyka więcej
+  niż jednego pliku.
+- Przed zmianą struktury, bazy, logowania, AI albo zależności przeczytaj `docs/adr/index.md`.
+  Zapis `Accepted` to zasada: gdy prośba jest z nim sprzeczna, powiedz to i zapytaj.
+- Paczki AI kit (`base:…`, `architecture:…`, `testing:…` itd.) przychodzą z konta claude.ai, nie
+  z repo. Tabela „Kto za co odpowiada” i skille z repo mają przed nimi pierwszeństwo: nie uruchamiaj
+  `base:verifier` ani `review-workflow:code-reviewer` obok `straznik-weryfikacji` i
+  `recenzent-zmian`. Z paczek bierz to, czego tu nie ma: `architecture:adr-authoring` (nowa
+  decyzja), `base:failure-classification` i `base:fix-bug` (awaria bez jasnej przyczyny),
+  `testing:safe-refactoring` (porządki w kodzie). Gdy paczek nie ma w sesji, zasady z repo wystarczą.
+- **Uczenie się z poprawek:** gdy Darek poprawia to samo drugi raz, mówi „zawsze” albo „nigdy”, lub
+  zasada w repo okazuje się błędna, użyj `base:learn-from-corrections`: popraw istniejący zapis albo
+  dodaj jedną linię w tej samej gałęzi i napisz Darkowi, co i gdzie zapisałeś. Nie zmienia to
+  wiersza 12 tabeli: poluzowanie zakazu, uprawnień albo hooka czeka na jego „OK”. Propozycji do
+  samego kitu nie wysyłaj bez pytania.
+
 ## Dwa tryby pracy: Herdr i szybki
 
 Na początku sprawdź, gdzie działasz: `command -v hc`. Gdy nic nie zwraca, sprawdź jeszcze
@@ -260,7 +278,7 @@ Kontrola kończy się przed pushem i PR.
 | 2 | coś nie działa między aplikacją a HA: „Wyślij do HA”, powiadomienie nie przychodzi, kalendarz, sensor, Tailscale | `diagnosta-ha` → `diagnoza-ha` | wątek sprawdza wskazaną przyczynę w logu i w kodzie | wywołanie próbne, zmiana opcji, restart, odczyt, który może pokazać hasła | diagnoza; naprawa w kodzie według wiersza 4 albo 5 |
 | 3 | coś nie działa w samej aplikacji, a prośba nie wskazuje przyczyny ani oczekiwanego zachowania (wisi, gubi dane, zły wynik); gdy wiadomo, co ekran ma robić inaczej, od razu wiersz 4 | `tester-iphone` odtwarza błąd widoczny na ekranie, resztę wątek sam → `poprawka-ui-iphone` albo `testy-pytest` | błąd odtworzony przed poprawką | jak w wierszu 4 albo 5 | potem naprawa według wiersza 4 (przyczyna w ekranie) albo 5 (przyczyna w logice), z jego wykonawcą i kontrolą |
 | 4 | wygląd i obsługa ekranu na iPhonie („nie pamięta filtra”, „słabo widać pola”), także nowy przycisk albo element | `budowniczy-ui`, w Herdr autor według „Rotacja autora” → `zespol-ui`, `poprawka-ui-iphone`, `wydanie-dodatku` (numer wersji) | Kontrola kodu, `recenzent-zmian` w trybie przeciwnika; skill `przeglad-bezpieczenstwa`; `tester-iphone`, gdy scenariusz ma kilka kroków | nowy układ albo nowy element (przed budową); to, co w wierszu 5 | oczywista naprawa błędu; własna gałąź, commit, push i PR |
-| 5 | logika: backend, obliczenia, dopasowania, import, AI, testy, biblioteki, obraz Docker | wątek sam, w Herdr autor według „Rotacja autora” → `testy-pytest`, `sprawdz-przed-pushem`, `wydanie-dodatku` (numer wersji) | Kontrola kodu; skill `przeglad-bezpieczenstwa` | schemat bazy, nowa zależność, płatne wywołanie AI, nowa usługa HA, `.github/`; opcja, port albo uprawnienie dodatku | poprawka z testem; własna gałąź, commit, push i PR |
+| 5 | logika: backend, obliczenia, dopasowania, import, AI, testy, biblioteki, obraz Docker | wątek sam, w Herdr autor według „Rotacja autora” → `testy-pytest`, `sprawdz-przed-pushem`, `wydanie-dodatku` (numer wersji); do tego `zmiana-bazy`, `zmiana-ai` albo `gazetki-promocje`, gdy zmiana tego dotyczy | Kontrola kodu; skill `przeglad-bezpieczenstwa` | schemat bazy, nowa zależność, płatne wywołanie AI, nowa usługa HA, `.github/`; opcja, port albo uprawnienie dodatku | poprawka z testem; własna gałąź, commit, push i PR |
 | 6 | logowanie, konta, hasła, tokeny, uprawnienia w kodzie | wątek sam, nigdy `agy` → jak w wierszu 5 | Kontrola kodu i `audytor-bezpieczenstwa`; skill `przeglad-bezpieczenstwa` | to, co w wierszu 5; każde poluzowanie zabezpieczenia; dostęp dla nowej osoby | własna gałąź, commit, push i PR |
 | 7 | zmiana w działającym systemie: automatyzacja, encja, konfiguracja i dane w HA, sterowanie urządzeniem, Tailscale i ACL, konta i dane w działającej aplikacji | wątek sam → `diagnoza-ha` | `recenzent-zmian`; przy dostępie, sieci albo hasłach także `audytor-bezpieczenstwa` | każdy zapis | odczyt i przygotowanie treści zmiany |
 | 8 | powiadomienia: nowe, zmiana treści albo pory | w kodzie aplikacji jak wiersz 5, w HA jak wiersz 7 → `diagnoza-ha` | jak w wierszu 5 albo 7 | próbne powiadomienie, zmiana opcji `ha_notify`, każdy zapis w HA | sprawdzenie, kto używa `ha_notify`; zmiana w kodzie na gałęzi |
