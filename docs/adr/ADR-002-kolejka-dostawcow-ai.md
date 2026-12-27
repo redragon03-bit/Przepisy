@@ -1,9 +1,9 @@
 # ADR-002: AI za wspólnym modułem, z kolejką zapasowych dostawców i limitem czasu
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Area: `backend/app/services/ai/`, `backend/app/config.py`
-- Decided by: właściciel aplikacji (do potwierdzenia); zapis stanu, który już działa
+- Decided by: właściciel aplikacji (27.12.2026); zapis stanu, który już działa
 
 ## Context
 

@@ -1,9 +1,9 @@
 # ADR-007: Ogólne umiejętności agentów z paczek AI kit na koncie, wiedza o Przepisach w repo
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Area: `.claude/`, `CLAUDE.md`
-- Decided by: właściciel aplikacji (do potwierdzenia)
+- Decided by: właściciel aplikacji (27.12.2026)
 
 ## Context
 

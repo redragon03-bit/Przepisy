@@ -1,9 +1,9 @@
 # ADR-001: Jedna aplikacja w jednym kontenerze, jako dodatek Home Assistant
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Area: całość, `Dockerfile`, `ha-addon/`, `backend/app/main.py`
-- Decided by: właściciel aplikacji (do potwierdzenia); zapis stanu, który już działa
+- Decided by: właściciel aplikacji (27.12.2026); zapis stanu, który już działa
 
 ## Context
 

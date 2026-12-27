@@ -1,9 +1,9 @@
 # ADR-006: Repozytorium jest publiczne, dane domu są poza nim
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Area: całe repozytorium, `.claude/`, `docs/`
-- Decided by: właściciel aplikacji (do potwierdzenia); zapis stanu, który już działa
+- Decided by: właściciel aplikacji (27.12.2026); zapis stanu, który już działa
 
 ## Context
 

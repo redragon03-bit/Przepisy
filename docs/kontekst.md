@@ -21,7 +21,7 @@ Backend jest podzielony na warstwy (`routers/`, `services/`), frontend na `pages
 
 ## Zasady z ADR
 
-Skrót opisuje obecny stan; powody i status są w `docs/adr/`. Dopóki zapis ma status `Proposed`, Darek może go zmienić, więc nie odmawiaj zmiany z jego powodu. Nowy albo zmieniony zapis zmienia też tę listę.
+Skrót opisuje obecny stan; powody i status są w `docs/adr/`. Zapisy zatwierdził Darek 27.12.2026. Nowy albo zmieniony zapis zmienia też tę listę.
 
 - **ADR-001:** jeden kontener i jeden proces; prace w tle to wątki.
 - **ADR-002:** AI tylko przez `services/ai`; gdy użytkownik czeka, w `time_limit(CHAT_SECONDS)`.

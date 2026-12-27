@@ -1,9 +1,9 @@
 # ADR-005: Dopasowanie nazw i przeliczanie porcji są w Pythonie i TypeScripcie, pilnowane wspólnymi przypadkami
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Area: `backend/app/services/{matching,ingredients,shopping,promotions}.py`, `frontend/src/lib/{similar,scale,promo}.ts`, `testdata/`
-- Decided by: właściciel aplikacji (do potwierdzenia); zapis stanu, który już działa
+- Decided by: właściciel aplikacji (27.12.2026); zapis stanu, który już działa
 
 ## Context
 

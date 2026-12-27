@@ -1,9 +1,9 @@
 # ADR-003: Właściciel to `user_id = NULL`, domownicy mają konta
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Area: `backend/app/auth.py`, `backend/app/models.py`, `backend/app/services/kitchen.py`
-- Decided by: właściciel aplikacji (do potwierdzenia); zapis stanu, który już działa
+- Decided by: właściciel aplikacji (27.12.2026); zapis stanu, który już działa
 
 ## Context
 
