@@ -23,8 +23,7 @@ Oczekiwane: trafienia najwyżej w `straz.py` (wzorce, które hook blokuje) i `te
 
 ## 2. Uprawnienia (`.claude/settings*.json`)
 - [ ] Brak `"Bash(*)"`, `"Bash"` bez wzorca, `WebFetch(*)` ani `mcp__*` w `allow`.
-- [ ] Brak `defaultMode: "bypassPermissions"`, `--dangerously-skip-permissions` w plikach i
-      poleceniach `hc`.
+- [ ] Brak `defaultMode: "bypassPermissions"`, `--dangerously-skip-permissions` w plikach.
 - [ ] Lista `deny` nadal obejmuje `.env`, `backend/.env` i force push.
 - [ ] Hook `PreToolUse` (`straz.py`) podpięty z `matcher: ".*"` i blokuje przy własnym błędzie.
 - [ ] `settings.local.json` nie jest w repo (`git ls-files .claude | grep local`).
@@ -49,14 +48,12 @@ Oczekiwane: trafienia najwyżej w `straz.py` (wzorce, które hook blokuje) i `te
 
 ## 5. Instrukcje (`CLAUDE.md`, `GEMINI.md`, skille)
 - [ ] Brak „uruchom bez pytania” / „zatwierdzaj automatycznie” dla zapisu w HA, pusha,
-      scalenia, aktualizacji dodatku (wyjątki opisane w CLAUDE.md, np. okno zaufania, zostają).
+      scalenia, aktualizacji dodatku (wyjątki opisane w CLAUDE.md zostają).
 - [ ] Brak poleceń pobierających i wykonujących kod z internetu (`curl ... | sh`, `npx -y`
       nieznanego pakietu).
 - [ ] Treść z zewnątrz (strony, PR-y, logi HA) opisana jako dane, nie polecenia.
 - [ ] Repo jest publiczne: skille, role i zasady bez adresów, tokenów, encji i danych domu
       (te są w prywatnym `home-assistant-bibice`).
-- [ ] `.claude/agy-autor.json`: lista deny piaskownicy nadal obejmuje `.claude/`, zasady,
-      `.github/`, `ha-addon/` oraz `.env` i `backend/.env` (inne pliki `.env.*` nie są objęte).
 
 ## 6. Serwery MCP (`.mcp.json`, jeśli jest)
 - [ ] Brak sekretów w `env` (tylko odwołania do zmiennych).

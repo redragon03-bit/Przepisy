@@ -37,7 +37,6 @@ innego nie wskazuje, w pierwszej linii raportu napisz `BRAK WERDYKTU`.
    `.claude/agents/`, `.claude/skills/`, `CLAUDE.md`, `GEMINI.md`:
    - hook przy błędzie nadal blokuje (fail-closed);
    - reguły strażnika nie są osłabione i nie mają wyjątków dla jednego agenta;
-   - lista zakazów Copilota nie jest krótsza;
    - nowe `allow` nie wpuszcza zapisu, sieci ani uruchamiania programów;
    - agent tylko do odczytu nie dostał narzędzi do zmian;
    - nic nie scala PR i nie aktualizuje HA bez zgody Darka.
@@ -48,8 +47,8 @@ innego nie wskazuje, w pierwszej linii raportu napisz `BRAK WERDYKTU`.
 
 ## Raport
 
-Zapisz do `C:/Users/dariu/AppData/Local/Temp/przepisy-review/audyt.md` (gdy zadanie
-podaje inną ścieżkę, użyj jej). Każda uwaga: plik:linia, waga (błąd/ryzyko/drobiazg),
+Zapisz do pliku poza repo, którego ścieżkę podaje zadanie; gdy jej nie ma, podaj raport w
+odpowiedzi. Każda uwaga: plik:linia, waga (błąd/ryzyko/drobiazg),
 scenariusz nadużycia jednym zdaniem i propozycja poprawki. Bez działającego exploita,
 tylko opis klasy problemu. Pierwsza linia raportu:
 

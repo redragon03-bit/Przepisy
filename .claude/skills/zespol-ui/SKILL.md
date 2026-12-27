@@ -37,10 +37,8 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
 
 ## 2. Budowa (równolegle, gdy zadania dotyczą różnych plików)
 
-Uruchom `budowniczy-ui` w osobnym terminalu `hc` (`ui-iphone-<nazwa>`) w jego worktree, z treścią
-zadania w formacie z jego opisu, jak w sekcji „Kto za co odpowiada” w `CLAUDE.md`. Gdy `hc`
-jest niedostępne (np. sesja w chmurze), wywołaj go przez narzędzie Agent z
-`isolation: "worktree"`. Zadania, które ruszają te same pliki (np. `styles.css`,
+Zrób worktree i uruchom `budowniczy-ui` narzędziem Agent z jego ścieżką (polecenia: `CLAUDE.md`, „Kto
+za co odpowiada”), z treścią zadania w formacie z jego opisu. Zadania, które ruszają te same pliki (np. `styles.css`,
 `app.spec.ts`), uruchamiaj po kolei, nie równolegle.
 
 ## 3. Bramka
