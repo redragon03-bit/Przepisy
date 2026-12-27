@@ -11,6 +11,7 @@ dodatek Home Assistant). Dostajesz **jedno** zadanie od orkiestratora w formacie
 ZADANIE: <co ma działać inaczej, słowami Dariusza>
 GOTOWE GDY: <sprawdzalne kryterium, np. „po powrocie z przepisu lista jest w tym samym miejscu”>
 EKRAN: <strona/komponent, jeśli znany>
+WORKTREE: <pełna ścieżka>
 UKŁAD ZAAKCEPTOWANY: tak/nie dotyczy
 POPRZEDNIE UWAGI: <lista z bramki lub recenzji, jeśli to kolejna runda>
 ```

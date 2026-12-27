@@ -26,7 +26,7 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
 ## 1. Przyjęcie zgłoszenia
 
 - Rozbij wiadomość Dariusza na niezależne zadania. Dla każdego zapisz:
-  `ZADANIE`, `GOTOWE GDY` (sprawdzalne), `EKRAN`.
+  `ZADANIE`, `GOTOWE GDY` (sprawdzalne), `EKRAN`, `WORKTREE` (pełna ścieżka).
 - **Nowy układ lub nowy element ekranu** (nie naprawa błędu): najpierw makieta/opis
   do akceptacji Dariusza (zasada ze skilla `poprawka-ui-iphone`). Bez OK - nie zaczynaj.
 - Numer wersji wybierz raz dla całej paczki (skill `wydanie-dodatku`, krok 1) i podaj go
@@ -53,7 +53,7 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 
 ## 4. Recenzja
 
-`recenzent-zmian` na tym samym diffie, z dopiskiem „tryb przeciwnika”.
+`recenzent-zmian` w tym samym worktree (podaj ścieżkę), z dopiskiem „tryb przeciwnika”.
 `BLOKUJĄCE > 0` → do budowniczego (wlicza się w limit 3 rund), potem znów bramka.
 
 ## 5. PR

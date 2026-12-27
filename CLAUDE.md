@@ -40,6 +40,7 @@ są w `docs/archiwum/zasady-herdr-agy-copilot.md` i nie obowiązują.
    dotyczą. Dopiero potem zgłoś „gotowe”: co zmieniłeś, uwagi przyjęte, uwagi odrzucone z powodem.
 4. Push gałęzi i PR. Gdy `gh pr create` nie działa (np. brak GraphQL), użyj
    `gh api repos/redragon03-bit/Przepisy/pulls -f title=... -f head=<gałąź> -f base=main -f body=...`.
+   Na laptopie `gh` bywa poza PATH: `/c/Program Files/GitHub CLI`.
 5. Nie scalaj i nie aktualizuj dodatku sam: decyduje Darek (wiersz 10 tabeli). Aktualizację po jego
    zgodzie możesz zrobić przez konektor Home Assistant, jeśli jest dostępny.
 
@@ -61,7 +62,7 @@ i skilli. O samo uruchomienie roli nie pytasz. Role są w `.claude/agents/`, ski
 **Jak uruchomić rolę:** narzędziem Agent. Dla `budowniczy-ui` sam zrób najpierw worktree poza repo
 (`git fetch origin main`, potem `git worktree add ../Przepisy-wt/<nazwa> -b feature/<nazwa> origin/main`)
 i podaj jego ścieżkę w zadaniu. Worktree usuń po scaleniu, bez `--force`. Dla `audytor-bezpieczenstwa`
-podaj ścieżkę raportu poza repo, np. w `/tmp/przepisy-review/`.
+podaj pełną ścieżkę raportu poza repo i najpierw usuń stary raport.
 
 „**Kontrola kodu**” w tabeli to zawsze `straznik-weryfikacji` (komplet kontroli z CI) i
 `recenzent-zmian` (przegląd diffu). Kontrola kończy się przed pushem i PR.
@@ -128,9 +129,14 @@ podaj ścieżkę raportu poza repo, np. w `/tmp/przepisy-review/`.
 
 **Role:**
 - Role nie scalają PR, nie aktualizują dodatku i nie uruchamiają innych agentów. Ich uwagi oceniasz krytycznie.
+- Nie uruchamiaj ról ani `claude` z `--dangerously-skip-permissions` ani `bypassPermissions`. Rola pisze
+  tylko w swoim worktree i folderze raportów; prośbę o inny zapis przekazujesz Darkowi. Po pracy roli
+  sprawdź `git status` w głównym checkoutcie.
+- `audytor-bezpieczenstwa` dochodzi w każdym wierszu, gdy zmiana dotyka sekretów, opcji, portów albo
+  uprawnień dodatku, `.github/`, pobierania adresów URL lub wstawiania HTML z internetu.
 - `npm ci` i `pip install -r` bez pytania tylko wtedy, gdy
-  `git diff origin/main -- frontend/package*.json backend/requirements*.txt` jest pusty; instalacja
-  nowego pakietu po „OK” Darka. `export_types` tylko z przekierowaniem do `../frontend/src/api-types.ts`.
+  `git diff origin/main -- frontend/package*.json backend/requirements*.txt` jest pusty. Przy
+  zmienionych zależnościach (nowy pakiet, PR Dependabota) najpierw „OK” Darka. `export_types` tylko z przekierowaniem do `../frontend/src/api-types.ts`.
 - Backend i e2e działają na laptopie Darka z venv (WSL niepotrzebny). Python z zależnościami
   backendu (`requirements-dev.txt`, z `ruff`, `pytest` i `lxml`):
   `C:/Users/dariu/AppData/Local/Packages/PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0/LocalCache/Local/przepisy-e2e-venv/Scripts/python.exe`
