@@ -26,7 +26,7 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
 ## 1. Przyjęcie zgłoszenia
 
 - Rozbij wiadomość Dariusza na niezależne zadania. Dla każdego zapisz:
-  `ZADANIE`, `GOTOWE GDY` (sprawdzalne), `EKRAN`.
+  `ZADANIE`, `GOTOWE GDY` (sprawdzalne), `EKRAN`, `WORKTREE` (pełna ścieżka).
 - **Nowy układ lub nowy element ekranu** (nie naprawa błędu): najpierw makieta/opis
   do akceptacji Dariusza (zasada ze skilla `poprawka-ui-iphone`). Bez OK - nie zaczynaj.
 - Numer wersji wybierz raz dla całej paczki (skill `wydanie-dodatku`, krok 1) i podaj go
@@ -37,10 +37,8 @@ Dariusz ──► ORKIESTRATOR (ten skill, główny wątek)
 
 ## 2. Budowa (równolegle, gdy zadania dotyczą różnych plików)
 
-Uruchom `budowniczy-ui` w osobnym terminalu `hc` (`ui-iphone-<nazwa>`) w jego worktree, z treścią
-zadania w formacie z jego opisu, jak w sekcji „Kto za co odpowiada” w `CLAUDE.md`. Gdy `hc`
-jest niedostępne (np. sesja w chmurze), wywołaj go przez narzędzie Agent z
-`isolation: "worktree"`. Zadania, które ruszają te same pliki (np. `styles.css`,
+Zrób worktree i uruchom `budowniczy-ui` narzędziem Agent z jego ścieżką (polecenia: `CLAUDE.md`, „Kto
+za co odpowiada”), z treścią zadania w formacie z jego opisu. Zadania, które ruszają te same pliki (np. `styles.css`,
 `app.spec.ts`), uruchamiaj po kolei, nie równolegle.
 
 ## 3. Bramka
@@ -55,7 +53,7 @@ Dla każdego `WYNIK: GOTOWE`: `straznik-weryfikacji` z ścieżką worktree i `GO
 
 ## 4. Recenzja
 
-`recenzent-zmian` na tym samym diffie, z dopiskiem „tryb przeciwnika”.
+`recenzent-zmian` w tym samym worktree (podaj ścieżkę), z dopiskiem „tryb przeciwnika”.
 `BLOKUJĄCE > 0` → do budowniczego (wlicza się w limit 3 rund), potem znów bramka.
 
 ## 5. PR
