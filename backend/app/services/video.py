@@ -5,8 +5,9 @@ wpisują tam cały przepis) i napisy, jeśli są. To wszystko trafia do AI jak t
 Instagram i Facebook często wymagają logowania - wtedy pokazujemy błąd z podpowiedzią.
 """
 
+import logging
 import re
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from . import fetcher, ytdlp_update
 from .scraper import PageContent
@@ -15,11 +16,56 @@ VIDEO_SITES = ("tiktok.com", "youtube.com", "youtu.be", "instagram.com", "facebo
 # Napisy w tych językach, w tej kolejności (pl - ręczne albo automatyczne, potem oryginał filmu)
 SUBTITLE_LANGUAGES = ("pl", "en")
 MAX_SUBTITLE_CHARS = 20_000
+MAX_SHARE_REDIRECTS = 5
+# Jak przeglądarka na komputerze - z takimi nagłówkami rozwijał te linki sam yt-dlp
+SHARE_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate",
+}
+
+log = logging.getLogger(__name__)
 
 
 def is_video_url(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
     return any(host == site or host.endswith("." + site) for site in VIDEO_SITES)
+
+
+def _is_share_link(url: str) -> bool:
+    """Link z przycisku "Udostępnij" (facebook.com/share/r/..., fb.watch/...). Nie ma w nim numeru
+    filmu, więc yt-dlp go nie zna. Krótkie linki TikToka i YouTube yt-dlp rozwija sam."""
+    parts = urlparse(url)
+    if not is_video_url(url):
+        return False
+    host = (parts.hostname or "").lower()
+    return host.endswith("fb.watch") or (
+        host.endswith(("facebook.com", "instagram.com")) and parts.path.startswith("/share/"))
+
+
+def resolve_share_link(url: str) -> str:
+    """Link z "Udostępnij" -> właściwy adres filmu. Inne linki zwraca bez zmian.
+
+    Idziemy po jednym przekierowaniu i tylko w obrębie serwisów z filmami, więc link
+    nie zaprowadzi yt-dlp na obcą stronę ani do sieci domowej.
+    """
+    for _ in range(MAX_SHARE_REDIRECTS):
+        if not _is_share_link(url):
+            return url
+        target = fetcher.redirect_target(url, SHARE_HEADERS)
+        # Zamiast filmu bywa strona logowania z adresem filmu w "next"
+        if target and is_video_url(target) and urlparse(target).path.startswith("/login"):
+            target = parse_qs(urlparse(target).query).get("next", [""])[0]
+        if not target or not target.startswith("https://") or not is_video_url(target):
+            log.warning("Link %s nie prowadzi do filmu (przekierowanie: %s)", url, target or "brak")
+            break
+        url = target
+    raise fetcher.FetchError(
+        "Nie udało się otworzyć tego linku do filmu. Zrób screen opisu i zaimportuj zdjęcie.")
 
 
 def _extract_info(url: str) -> dict:
@@ -73,7 +119,7 @@ def read_video(url: str) -> PageContent:
     """Tytuł, opis i napisy filmu jako "strona" dla AI. Miniatura filmu to jedyny obrazek."""
     download_error = ytdlp_update.module().utils.DownloadError
     try:
-        info = _extract_info(url)
+        info = _extract_info(resolve_share_link(url))
     except download_error as exc:
         message = str(exc)
         if "login" in message.lower() or "cookies" in message.lower():
