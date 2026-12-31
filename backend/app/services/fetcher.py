@@ -3,6 +3,7 @@
 import ipaddress
 import logging
 import socket
+from urllib.parse import urljoin
 
 import httpx
 
@@ -81,6 +82,22 @@ def _get(url: str, max_bytes: int) -> httpx.Response:
         log.warning("Pobieranie %s nie powiodło się: %s: %s", url, exc.__class__.__name__, exc)
         raise FetchError("Strona nie odpowiada – spróbuj później.") from exc
     return response
+
+
+def redirect_target(url: str, headers: dict[str, str]) -> str | None:
+    """Dokąd przekierowuje strona - tylko jeden skok, bez pobierania treści. None = nie przekierowuje."""
+    try:
+        with (httpx.Client(headers=headers, follow_redirects=False, timeout=20,
+                           event_hooks={"request": [_only_internet]}) as client,
+              client.stream("GET", url) as response):
+            location = response.headers.get("location")
+            if response.is_redirect and location:
+                return urljoin(url, location)
+            log.info("Brak przekierowania z %r (odpowiedź %s)", url, response.status_code)
+            return None
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
+        log.warning("Sprawdzanie przekierowania %r nie powiodło się: %s: %s", url, exc.__class__.__name__, exc)
+        raise FetchError("Strona nie odpowiada – spróbuj później.") from exc
 
 
 def fetch_html(url: str) -> tuple[str, str]:

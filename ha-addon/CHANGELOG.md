@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.33.4
+
+- Dodaj przepis: link skopiowany przyciskiem „Udostępnij” z Facebooka albo Instagrama (np. `facebook.com/share/r/…`) znowu się importuje. Nieudane importy z listy wystarczy „Ponów”.
+
 ## 0.33.3
 
 - Promocje: gdy Biedronka wydaje tę samą gazetkę w dwóch wersjach (zwykłej i „Z ladą tradycyjną”), aplikacja czyta w nocy strony tylko zwykłej. Zostaje więcej miejsca na inne sklepy.
