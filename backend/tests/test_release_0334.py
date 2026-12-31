@@ -38,7 +38,8 @@ def internet(monkeypatch):
     {SHARE: (302, "/reel/1234567890/?rdid=abc")},
     {SHARE: (302, "https://m.facebook.com/share/r/AbC123/"), "https://m.facebook.com/share/r/AbC123/": (301, REEL)},
     {SHARE: (302, "https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F1234567890%2F%3Frdid%3Dabc")},
-], ids=["wprost", "adres-wzgledny", "dwa-przekierowania", "strona-logowania"])
+    {SHARE: (302, "https://www.facebook.com/login/?next=%2Freel%2F1234567890%2F%3Frdid%3Dabc")},
+], ids=["wprost", "adres-wzgledny", "dwa-przekierowania", "strona-logowania", "logowanie-adres-wzgledny"])
 def test_share_link_leads_to_reel(internet, hops):
     pages, visited = internet
     pages.update(hops)
@@ -55,6 +56,12 @@ def test_other_share_links_are_resolved(internet, url):
     assert video.resolve_share_link(url) == REEL
 
 
+def test_instagram_login_page_is_skipped(internet):
+    share = "https://www.instagram.com/share/reel/BAabc/"
+    internet[0][share] = (302, "https://www.instagram.com/accounts/login/?next=%2Freel%2Fabc%2F")
+    assert video.resolve_share_link(share) == "https://www.instagram.com/reel/abc/"
+
+
 @pytest.mark.parametrize("url", [
     REEL, "https://www.instagram.com/reel/abc/", "https://vm.tiktok.com/abc/", "https://youtu.be/abc",
 ])
@@ -66,13 +73,35 @@ def test_direct_links_are_left_alone(internet, url):
 @pytest.mark.parametrize("target", [
     "", "https://obca-strona.example/film", "http://router.local/admin", "file:///etc/passwd",
     "https://www.facebook.com/login/?next=http%3A%2F%2Frouter.local%2F", SHARE,
-], ids=["brak", "obca-strona", "siec-domowa", "plik", "logowanie-do-sieci-domowej", "petla"])
+    "https://www.facebook.com/login/", "https://www.facebook.com/login/?next=https%3A%2F%2F%5Bx",
+], ids=["brak", "obca-strona", "siec-domowa", "plik", "logowanie-do-sieci-domowej", "petla",
+        "logowanie-bez-adresu", "zly-adres"])
 def test_share_link_never_leaves_video_sites(internet, target):
     pages, visited = internet
     pages[SHARE] = (302 if target else 200, target)
     with pytest.raises(fetcher.FetchError, match="linku do filmu"):
         video.resolve_share_link(SHARE)
     assert set(visited) == {SHARE}  # niczego poza Facebookiem nie odwiedzamy
+
+
+def test_share_link_without_internet(monkeypatch):
+    def no_internet(request):
+        raise httpx.ConnectTimeout("brak sieci")
+
+    real_client = httpx.Client
+    monkeypatch.setattr(fetcher, "ensure_internet_host", lambda host: None)
+    monkeypatch.setattr(fetcher.httpx, "Client",
+                        lambda **kwargs: real_client(transport=httpx.MockTransport(no_internet), **kwargs))
+    with pytest.raises(fetcher.FetchError, match="nie odpowiada"):
+        video.resolve_share_link(SHARE)
+
+
+def test_share_link_pointing_home_is_refused(internet, monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo",
+                        lambda *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.10", 0))])
+    with pytest.raises(fetcher.FetchError, match="sieci domowej"):
+        video.resolve_share_link(SHARE)
+    assert internet[1] == []
 
 
 def test_ytdlp_gets_resolved_address(internet, monkeypatch):

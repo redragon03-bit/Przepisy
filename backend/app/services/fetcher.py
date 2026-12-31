@@ -91,9 +91,12 @@ def redirect_target(url: str, headers: dict[str, str]) -> str | None:
                            event_hooks={"request": [_only_internet]}) as client,
               client.stream("GET", url) as response):
             location = response.headers.get("location")
-            return urljoin(url, location) if response.is_redirect and location else None
+            if response.is_redirect and location:
+                return urljoin(url, location)
+            log.info("Brak przekierowania z %r (odpowiedź %s)", url, response.status_code)
+            return None
     except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
-        log.warning("Sprawdzanie przekierowania %s nie powiodło się: %s: %s", url, exc.__class__.__name__, exc)
+        log.warning("Sprawdzanie przekierowania %r nie powiodło się: %s: %s", url, exc.__class__.__name__, exc)
         raise FetchError("Strona nie odpowiada – spróbuj później.") from exc
 
 

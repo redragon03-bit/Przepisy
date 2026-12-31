@@ -7,7 +7,7 @@ Instagram i Facebook często wymagają logowania - wtedy pokazujemy błąd z pod
 
 import logging
 import re
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 from . import fetcher, ytdlp_update
 from .scraper import PageContent
@@ -47,6 +47,15 @@ def _is_share_link(url: str) -> bool:
         host.endswith(("facebook.com", "instagram.com")) and parts.path.startswith("/share/"))
 
 
+def _skip_login_page(target: str) -> str:
+    """Zamiast filmu bywa strona logowania - adres filmu jest wtedy w parametrze "next"."""
+    parts = urlparse(target)
+    if is_video_url(target) and parts.path.startswith(("/login", "/accounts/login")):
+        after_login = parse_qs(parts.query).get("next", [""])[0]
+        return urljoin(target, after_login) if after_login else ""
+    return target
+
+
 def resolve_share_link(url: str) -> str:
     """Link z "Udostępnij" -> właściwy adres filmu. Inne linki zwraca bez zmian.
 
@@ -57,11 +66,13 @@ def resolve_share_link(url: str) -> str:
         if not _is_share_link(url):
             return url
         target = fetcher.redirect_target(url, SHARE_HEADERS)
-        # Zamiast filmu bywa strona logowania z adresem filmu w "next"
-        if target and is_video_url(target) and urlparse(target).path.startswith("/login"):
-            target = parse_qs(urlparse(target).query).get("next", [""])[0]
-        if not target or not target.startswith("https://") or not is_video_url(target):
-            log.warning("Link %s nie prowadzi do filmu (przekierowanie: %s)", url, target or "brak")
+        try:
+            target = _skip_login_page(target or "")
+            is_video = target.startswith("https://") and is_video_url(target)
+        except ValueError:  # adres z błędem, np. "https://[x"
+            is_video = False
+        if not is_video:
+            log.warning("Link %r nie prowadzi do filmu (przekierowanie: %r)", url, target)
             break
         url = target
     raise fetcher.FetchError(
